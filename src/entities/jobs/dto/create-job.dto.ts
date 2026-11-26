@@ -1,7 +1,10 @@
-import { Job } from '../entities/job.entity.js';
-import { OmitType, IntersectionType, PartialType } from '@nestjs/mapped-types';
+import { createZodDto } from 'nestjs-zod';
+import { z } from 'zod';
+import { JobSchema } from '../entities/job.entity.js';
 
-export class CreateJobDto extends IntersectionType(
-  OmitType(Job, ['_id', 'jobId']),
-  PartialType(Job),
-) {}
+const JobCreateSchema = JobSchema.omit({ jobId: true });
+export type JobCreate = z.infer<typeof JobCreateSchema>;
+
+export class JobCreateDto extends createZodDto(JobCreateSchema, {
+  codec: true,
+}) {}

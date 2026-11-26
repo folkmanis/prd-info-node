@@ -8,8 +8,9 @@ import {
 import { JobsService } from '../jobs.service.js';
 import { CustomersService } from '../../customers/customers.service.js';
 import { Request } from 'express';
-import { Job } from '../entities/job.entity.js';
+import { FilesSchema, Job, JobSchema } from '../entities/job.entity.js';
 import { last } from 'lodash-es';
+import { JobUpdateDto, JobUpdateSchema } from '../dto/update-job.dto.js';
 
 @Injectable()
 export class JobFilesService {
@@ -34,12 +35,12 @@ export class JobFilesService {
 
       await loc.createFolder();
 
-      await this.jobsService.updateJob({
-        jobId: job.jobId,
+      const update = JobUpdateSchema.parse({
         files: {
           path: loc.path,
         },
       });
+      await this.jobsService.updateJob(jobId, update);
       return loc;
     }
   }
@@ -130,12 +131,9 @@ export class JobFilesService {
 
   async copyJobFilesToNewJob(jobId: number, newJobId: number): Promise<Job> {
     const { files } = await this.jobsService.getOne(jobId);
-    assertPath(files?.path);
+    const path = FilesSchema.parse(files).path;
 
-    const oldLoc = this.filesystemService.location(
-      FileLocationTypes.JOB,
-      files.path,
-    );
+    const oldLoc = this.filesystemService.location(FileLocationTypes.JOB, path);
 
     const newLoc = await this.addFolderPathToJob(newJobId);
 
@@ -167,18 +165,12 @@ export class JobFilesService {
 
   private async writeDirToJob(jobId: number, dest: FileLocation): Promise<Job> {
     const fileNames = await dest.readDir();
-    return this.jobsService.updateJob({
-      jobId,
+    const update = JobUpdateSchema.parse({
       files: {
         path: dest.path,
         fileNames: [...fileNames.map((dir) => dir.name)],
       },
     });
-  }
-}
-
-function assertPath(path: unknown): asserts path is string[] {
-  if (!Array.isArray(path)) {
-    throw new BadRequestException(`Invalid path: ${path}`);
+    return this.jobsService.updateJob(jobId, update);
   }
 }

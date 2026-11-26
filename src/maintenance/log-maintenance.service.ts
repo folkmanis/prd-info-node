@@ -9,7 +9,7 @@ export class LogMaintenanceService {
   constructor(@Inject(LOG_COLLECTION) private collection: Collection) {}
 
   async performTasks() {
-    this.reCreateIndexes();
+    await this.reCreateIndexes();
   }
 
   async reCreateIndexes() {

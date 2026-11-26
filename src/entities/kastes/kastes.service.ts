@@ -1,10 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import { getFirestore } from 'firebase-admin/firestore';
-import { JobsDao } from '../jobs/dao/jobs-dao.service.js';
 import { KastesDaoService } from './dao/kastes-dao.service.js';
 import { VeikalsKaste } from './dto/veikals-kaste.dto.js';
 import { COLORS, Colors } from './entities/colors.js';
 import { ObjectId } from 'mongodb';
+import { JobsService } from '../jobs/jobs.service.js';
 
 const PACKAGING_JOBS_COLLECTION = 'packaging_jobs';
 const PACKAGES_COLLECTION = 'packages';
@@ -19,7 +19,7 @@ export class KastesService {
 
   constructor(
     private kastesDao: KastesDaoService,
-    private readonly jobsDao: JobsDao,
+    private jobsService: JobsService,
   ) {}
 
   async copyToFirestore(jobId: number) {
@@ -59,7 +59,7 @@ export class KastesService {
       batch.set(collectionRef.doc(), this.boxToObject(kaste));
     }
 
-    const job = await this.jobsDao.getOne(jobId);
+    const job = await this.jobsService.getOne(jobId);
 
     batch.set(this.packagingJobsCollection.doc(jobId.toString()), {
       box_size_quantities: packageSizeQuantities,

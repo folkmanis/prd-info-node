@@ -4,9 +4,9 @@ import {
   InvoiceProduct,
   ProductTotals,
 } from '../../invoices/entities/invoice.entity.js';
-import { JobsWithoutInvoicesTotals } from '../dto/jobs-without-invoices-totals.interface.js';
 import { Job } from '../entities/job.entity.js';
 import { JOBS_COLLECTION } from './jobs-collection.provider.js';
+import { JobsWithoutInvoicesTotals } from '../dto/jobs-without-invoices-totals.dto.js';
 
 @Injectable()
 export class JobsInvoicesDao {
@@ -197,7 +197,7 @@ export class JobsInvoicesDao {
       .toArray();
   }
 
-  async getJobsTotals(jobIds: number[]): Promise<ProductTotals[]> {
+  /*   async getJobsTotals(jobIds: number[]): Promise<ProductTotals[]> {
     const aggr = [
       {
         $match: { jobId: { $in: jobIds } },
@@ -227,4 +227,5 @@ export class JobsInvoicesDao {
     ];
     return this.collection.aggregate<ProductTotals>(aggr).toArray();
   }
+ */
 }

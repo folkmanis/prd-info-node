@@ -1,24 +1,52 @@
-import { Transform, Type } from 'class-transformer';
-import {
-  Equals,
-  IsDate,
-  IsNumber,
-  IsObject,
-  IsOptional,
-  IsString,
-  ValidateNested,
-} from 'class-validator';
-import { ObjectId } from 'mongodb';
-import {
-  KastesProduction,
-  PrintProduction,
-  ProductionCategory,
-  ReproProduction,
-} from './job-categories.js';
-import { JobProduct } from './job-product.entity.js';
-import { JobProductionStage } from './job-production-stage.entity.js';
+import { ProductionSchema } from './job-categories.js';
+import { JobProductSchema } from './job-product.entity.js';
+import { JobProductionStageSchema } from './job-production-stage.entity.js';
+import { z } from 'zod';
+import { isoDatetimeToDate } from '../../../lib/zod-validators.js';
 
-export const CURRENT_VERSION = 4;
+const JobStatusSchema = z.object({
+  generalStatus: z.number().int(),
+  timestamp: isoDatetimeToDate,
+});
+
+export const FilesSchema = z.object({
+  path: z.array(z.string()),
+  fileNames: z.array(z.string()).optional(),
+});
+
+export const JobSchema = z.object({
+  jobId: z.number().int(),
+  customer: z.string(),
+  name: z.string(),
+  receivedDate: isoDatetimeToDate,
+  dueDate: isoDatetimeToDate,
+  production: ProductionSchema,
+  comment: z.string().optional(),
+  customerJobId: z.string().optional(),
+  jobStatus: JobStatusSchema,
+  products: z.array(JobProductSchema),
+  files: FilesSchema.optional(),
+  productionStages: z.array(JobProductionStageSchema).optional(),
+  invoiceId: z.string().optional(),
+});
+export type Job = z.infer<typeof JobSchema>;
+
+export const KastesJobSchema = JobSchema.extend({
+  production: z.getDiscriminatedOption(ProductionSchema, 'perforated paper'),
+});
+export type KastesJob = z.infer<typeof KastesJobSchema>;
+
+const ReproJobSchema = JobSchema.extend({
+  production: z.getDiscriminatedOption(ProductionSchema, 'repro'),
+});
+export type ReproJob = z.infer<typeof ReproJobSchema>;
+
+const PrintJobSchema = JobSchema.extend({
+  production: z.getDiscriminatedOption(ProductionSchema, 'print'),
+});
+export type PrintJob = z.infer<typeof PrintJobSchema>;
+
+/* export const CURRENT_VERSION = 4;
 
 export class JobStatus {
   @IsNumber()
@@ -107,15 +135,4 @@ export class Job {
   @ValidateNested()
   production: ReproProduction | KastesProduction | PrintProduction;
 }
-
-export class KastesJob extends Job {
-  declare production: KastesProduction;
-}
-
-export class ReproJob extends Job {
-  declare production: ReproProduction;
-}
-
-export class PrintJob extends Job {
-  declare production: PrintProduction;
-}
+ */

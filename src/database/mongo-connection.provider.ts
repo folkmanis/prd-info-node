@@ -1,10 +1,10 @@
 import { FactoryProvider } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { MongoClient, MongoClientOptions } from 'mongodb';
+import { MongoClient } from 'mongodb';
 
 export const MONGO_CLIENT = Symbol('Mongo Client');
 
-export const provideMongoConnection: FactoryProvider<Promise<MongoClient>> = {
+export const provideMongoConnection: FactoryProvider<MongoClient> = {
   provide: MONGO_CLIENT,
   useFactory: async (conf: ConfigService) => {
     return new MongoClient(conf.get('DB_SRV') as string, {

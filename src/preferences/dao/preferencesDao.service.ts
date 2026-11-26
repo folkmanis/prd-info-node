@@ -43,10 +43,10 @@ export class PreferencesDao {
         },
       };
 
-      const updates = flatten(
+      const updates: Record<string, any> = flatten(
         { settings: pr.settings },
         { safe: true },
-      ) as Record<string, any>;
+      );
       const $set = pickNotNull(updates);
       if (Object.keys($set).length > 0) {
         update.updateOne.update.$set = $set;

@@ -4,7 +4,7 @@ import { TRANSPORTATION_VEHICLE_COLLECTION } from '../../entities/transportation
 import {
   addDisabledField,
   deleteEmptyDescription,
-  deleteEmptyFields,
+  deleteNullFields,
   testAgainstSchema,
 } from '../maintenance-tools.js';
 import { TransportationVehicleSchema } from '../../entities/transportation/index.js';
@@ -19,7 +19,7 @@ export class VehicleMaintenanceService {
 
   async performTasks() {
     await deleteEmptyDescription(this.collection, this.logger);
-    await deleteEmptyFields(this.collection, this.logger);
+    await deleteNullFields(this.collection, this.logger);
     await addDisabledField(this.collection, this.logger);
     await this.ensureOdometerReadingsField();
     await this.createIndexes();

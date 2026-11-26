@@ -4,7 +4,7 @@ import { Collection } from 'mongodb';
 import {
   addDisabledField,
   deleteEmptyDescription,
-  deleteEmptyFields,
+  deleteNullFields,
 } from './maintenance-tools.js';
 
 @Injectable()
@@ -17,14 +17,14 @@ export class ProductionStagesMaintenanceService {
 
   async performTasks() {
     await deleteEmptyDescription(this.collection, this.logger);
-    await deleteEmptyFields(this.collection, this.logger);
+    await deleteNullFields(this.collection, this.logger);
     await addDisabledField(this.collection, this.logger);
 
     await this.createIndexes();
   }
 
-  private async createIndexes() {
-    this.collection.createIndexes([
+  private createIndexes() {
+    return this.collection.createIndexes([
       {
         key: { name: 1 },
         unique: true,

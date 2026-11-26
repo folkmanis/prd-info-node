@@ -10,6 +10,7 @@ import { ProductsModule } from './products/products.module.js';
 import { TransportationModule } from './transportation/transportation.module.js';
 import { UsersModule } from './users/index.js';
 import { XmfSearchModule } from './xmf-search/xmf-search.module.js';
+import { CountersModule } from './counters/counters.module.js';
 
 @Module({
   imports: [
@@ -24,6 +25,7 @@ import { XmfSearchModule } from './xmf-search/xmf-search.module.js';
     MaterialsModule,
     ProductionStagesModule,
     TransportationModule,
+    CountersModule,
   ],
 })
 export class EntitiesModule {}

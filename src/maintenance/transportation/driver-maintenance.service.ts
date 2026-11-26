@@ -4,7 +4,7 @@ import { Collection } from 'mongodb';
 import {
   addDisabledField,
   deleteEmptyDescription,
-  deleteEmptyFields,
+  deleteNullFields,
   testAgainstSchema,
 } from '../maintenance-tools.js';
 import { TransportationDriverSchema } from '../../entities/transportation/entities/driver.entity.js';
@@ -19,7 +19,7 @@ export class DriverMaintenanceService {
 
   async performTasks() {
     await deleteEmptyDescription(this.collection, this.logger);
-    await deleteEmptyFields(this.collection, this.logger);
+    await deleteNullFields(this.collection, this.logger);
     await addDisabledField(this.collection, this.logger);
     await this.createIndexes();
     await testAgainstSchema(

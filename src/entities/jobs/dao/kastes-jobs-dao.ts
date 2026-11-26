@@ -1,15 +1,16 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { Collection } from 'mongodb';
-import { KastesJob } from '../entities/job.entity.js';
+import { KastesJobList } from '../dto/kastes-job-list.js';
+import { Job } from '../entities/job.entity.js';
 import { JOBS_COLLECTION } from './jobs-collection.provider.js';
 
 @Injectable()
 export class KastesJobsDao {
   constructor(
-    @Inject(JOBS_COLLECTION) private readonly collection: Collection<KastesJob>,
+    @Inject(JOBS_COLLECTION) private readonly collection: Collection<Job>,
   ) {}
 
-  async getKastesJobs(veikali = false) {
+  async getKastesJobs(veikali: boolean): Promise<KastesJobList[]> {
     const pipeline = [
       { $match: { category: 'perforated paper' } },
       {
@@ -40,6 +41,8 @@ export class KastesJobsDao {
       },
     ];
 
-    return this.collection.aggregate(pipeline).toArray();
+    return this.collection.aggregate(pipeline).toArray() as Promise<
+      KastesJobList[]
+    >;
   }
 }

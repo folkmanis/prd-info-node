@@ -1,27 +1,27 @@
-import { Contains } from 'class-validator';
 import { z } from 'zod';
 
 export const JOB_CATEGORIES = z.enum(['repro', 'perforated paper', 'print']);
-
 export type JobCategories = z.infer<typeof JOB_CATEGORIES>;
 
-export abstract class ProductionCategory {
-  category: JobCategories;
-}
+const ReproProductionSchema = z.object({
+  category: JOB_CATEGORIES.extract(['repro']),
+});
+export type ReproProduction = z.infer<typeof ReproProductionSchema>;
 
-export class ReproProduction extends ProductionCategory {
-  @Contains('repro')
-  category: JobCategories = 'repro';
-}
+const KastesProductionSchema = z.object({
+  category: JOB_CATEGORIES.extract(['perforated paper']),
+});
+export type KastesProduction = z.infer<typeof KastesProductionSchema>;
 
-export class KastesProduction extends ProductionCategory {
-  @Contains('perforated paper')
-  category: JobCategories = 'perforated paper';
-}
+const PrintProductionSchema = z.object({
+  category: JOB_CATEGORIES.extract(['print']),
+});
+export type PrintProduction = z.infer<typeof PrintProductionSchema>;
 
-export class PrintProduction extends ProductionCategory {
-  @Contains('print')
-  category: JobCategories = 'print';
-}
+export const ProductionSchema = z.discriminatedUnion('category', [
+  ReproProductionSchema,
+  KastesProductionSchema,
+  PrintProductionSchema,
+]);
 
-export type Production = ReproProduction | KastesProduction | PrintProduction;
+export type Production = z.infer<typeof ProductionSchema>;

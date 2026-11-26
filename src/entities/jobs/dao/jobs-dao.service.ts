@@ -4,13 +4,16 @@ import {
   Collection,
   Filter,
   SortDirection,
-  UpdateFilter,
 } from 'mongodb';
-import { UpdateJobDto } from '../dto/update-job.dto.js';
-import { JobOneProduct } from '../entities/job-one-product.js';
-import { JobProduct } from '../entities/job-product.entity.js';
+import { JobBulkUpdate } from '../dto/job-bulk-update.dto.js';
+import { JobListUnwinded } from '../dto/job-list-unwinded.dto.js';
+import { JobList } from '../dto/job-list.dto.js';
+import { JobUpdate } from '../dto/update-job.dto.js';
 import { Job } from '../entities/job.entity.js';
 import { JOBS_COLLECTION } from './jobs-collection.provider.js';
+import { JobSortOrder } from '../dto/job-query.js';
+
+const DEFAULT_SORT: JobSortOrder = { jobId: -1 };
 
 @Injectable()
 export class JobsDao {
@@ -18,26 +21,38 @@ export class JobsDao {
     @Inject(JOBS_COLLECTION) private readonly collection: Collection<Job>,
   ) {}
 
-  async getAll<
-    K extends boolean,
-    Result = K extends true ? JobOneProduct : Job,
-  >(
+  getAll(
     filter: Filter<Job>,
-    unwindProducts: K,
-    start: number = 0,
-    limit: number = 0,
-    sort: Record<string, SortDirection> = {},
-  ): Promise<Result[]> {
-    const aggr = findAllPipeline(filter, unwindProducts, start, limit, sort);
-
+    start?: number,
+    limit?: number,
+    sort = DEFAULT_SORT,
+  ): Promise<JobList[]> {
+    const aggr = findAllPipeline(filter, false, start, limit, sort);
     return this.collection.aggregate(aggr).toArray() as any;
   }
 
-  async getCount(
+  getAllUnwinded(
     filter: Filter<Job>,
-    unwindProducts: boolean,
-  ): Promise<[{ count: number }]> {
-    const pipeline = findAllPipeline(filter, unwindProducts, 0, 0);
+    start?: number,
+    limit?: number,
+    sort = DEFAULT_SORT,
+  ): Promise<JobListUnwinded[]> {
+    const aggr = findAllPipeline(filter, true, start, limit, sort);
+    return this.collection.aggregate(aggr).toArray() as any;
+  }
+
+  getCount(filter: Filter<Job>): Promise<[{ count: number }]> {
+    const pipeline = findAllPipeline(filter, false, 0, 0);
+    pipeline.push({
+      $count: 'count',
+    });
+    return this.collection.aggregate(pipeline).toArray() as Promise<
+      [{ count: number }]
+    >;
+  }
+
+  getCountUnwinded(filter: Filter<Job>): Promise<[{ count: number }]> {
+    const pipeline = findAllPipeline(filter, true, 0, 0);
     pipeline.push({
       $count: 'count',
     });
@@ -57,66 +72,38 @@ export class JobsDao {
     });
   }
 
-  async insertJobs(insertJobs: Job[]): Promise<string[]> {
-    const { insertedIds } = await this.collection.insertMany(insertJobs);
-    return Object.values(insertedIds).map((id) => id.toHexString());
-  }
-
-  async updateJob({ jobId, ...job }: UpdateJobDto): Promise<Job | null> {
+  async updateJob(jobId: number, update: JobUpdate): Promise<Job | null> {
     return this.collection.findOneAndUpdate(
       {
         jobId,
         invoiceId: { $exists: false },
       },
-      { $set: job },
+      update,
       { returnDocument: 'after' },
     );
   }
 
-  async updateJobs(jobsUpdate: UpdateJobDto[]): Promise<number> {
-    const operations: AnyBulkWriteOperation<Job>[] = jobsUpdate.map(jobUpdate);
-
+  async updateJobs(jobsUpdate: JobBulkUpdate[]): Promise<number> {
+    const operations: AnyBulkWriteOperation<Job>[] = jobsUpdate.map(
+      ({ jobId, update }) => ({
+        updateOne: {
+          filter: { jobId },
+          update,
+          upsert: false,
+        },
+      }),
+    );
     const { modifiedCount } = await this.collection.bulkWrite(operations);
-    return modifiedCount || 0;
-  }
-
-  async updateJobProduct(jobId: number, idx: number, jobProduct: JobProduct) {
-    const update = (Object.keys(JobProduct) as Array<keyof JobProduct>).map(
-      (key) => ({ [`products.${idx}.${key}`]: jobProduct[key] }),
-    );
-
-    const { modifiedCount } = await this.collection.updateOne(
-      { jobId },
-      Object.assign({}, ...update),
-    );
-
     return modifiedCount;
   }
-}
-
-function jobUpdate({
-  jobId,
-  ...job
-}: UpdateJobDto): AnyBulkWriteOperation<Job> {
-  const update: UpdateFilter<Job> = {
-    $set: { ...job },
-  };
-
-  return {
-    updateOne: {
-      filter: { jobId },
-      update,
-      upsert: false,
-    },
-  };
 }
 
 function findAllPipeline(
   filter: Filter<Job>,
   unwindProducts: boolean,
-  start: number,
-  limit: number,
-  sort: Record<string, SortDirection> = {},
+  start?: number,
+  limit?: number,
+  sort?: JobSortOrder,
 ): any[] {
   const aggr: any[] = [];
   if (unwindProducts) {
@@ -152,23 +139,20 @@ function findAllPipeline(
       invoiceId: 1,
       jobStatus: 1,
       comment: 1,
-      productsIdx: 1,
+      productsIdx: unwindProducts ? 1 : undefined,
       'production.category': 1,
       custCode: { $arrayElemAt: ['$custCode.code', 0] },
     },
   });
-  aggr.push({
-    $sort: {
-      jobId: -1,
-      ...sort,
-    },
-  });
-  if (start > 0) {
+  if (sort) {
+    aggr.push({ $sort: sort });
+  }
+  if (start) {
     aggr.push({
       $skip: start,
     });
   }
-  if (limit > 0) {
+  if (limit) {
     aggr.push({
       $limit: limit,
     });

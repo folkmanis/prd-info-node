@@ -1,47 +1,23 @@
-import { Transform, Type } from 'class-transformer';
-import { IsNumber, IsObject, ValidateNested } from 'class-validator';
-import { ObjectId } from 'mongodb';
+import { z } from 'zod';
+import { idToObjectId } from '../../../lib/zod-validators.js';
 
-export class ProductProductionStageMaterial {
-  @Type(() => ObjectId)
-  @Transform(
-    ({ value }) =>
-      typeof value === 'string' ? ObjectId.createFromHexString(value) : value,
-    { toClassOnly: true },
-  )
-  @Transform(({ value }) => value.toString(), {
-    toPlainOnly: true,
-  })
-  @IsObject()
-  materialId: ObjectId;
+export const ProductProductionStageMaterialSchema = z.object({
+  materialId: idToObjectId,
+  amount: z.number(),
+  fixedAmount: z.number(),
+});
 
-  @IsNumber()
-  amount: number;
+export type ProductProductionStageMaterial = z.infer<
+  typeof ProductProductionStageMaterialSchema
+>;
 
-  @IsNumber()
-  fixedAmount: number;
-}
+export const ProductProductionStageSchema = z.object({
+  productionStageId: idToObjectId,
+  amount: z.number(),
+  fixedAmount: z.number(),
+  materials: z.array(ProductProductionStageMaterialSchema),
+});
 
-export class ProductProductionStage {
-  @Type(() => ObjectId)
-  @Transform(
-    ({ value }) =>
-      typeof value === 'string' ? ObjectId.createFromHexString(value) : value,
-    { toClassOnly: true },
-  )
-  @Transform(({ value }) => value.toString(), {
-    toPlainOnly: true,
-  })
-  @IsObject()
-  productionStageId: ObjectId;
-
-  @IsNumber()
-  amount: number;
-
-  @IsNumber()
-  fixedAmount: number;
-
-  @Type(() => ProductProductionStageMaterial)
-  @ValidateNested({ each: true })
-  materials: ProductProductionStageMaterial[];
-}
+export type ProductProductionStage = z.infer<
+  typeof ProductProductionStageSchema
+>;

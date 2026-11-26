@@ -1,18 +1,14 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import { Collection, UpdateResult, WithId } from 'mongodb';
+import { Collection, UpdateResult } from 'mongodb';
 import { TRANSPORTATION_ROUTE_SHEET_COLLECTION } from '../../entities/transportation/dao/route-sheet-provider.js';
+import { TransportationRouteSheetSchema } from '../../entities/transportation/entities/route-sheet.entity.js';
+import { withIdSchema } from '../../lib/zod-validators.js';
 import {
   addDisabledField,
   deleteEmptyDescription,
-  deleteEmptyFields,
+  deleteNullFields,
   testAgainstSchema,
 } from '../maintenance-tools.js';
-import {
-  TransportationRouteSheet,
-  TransportationRouteSheetSchema,
-} from '../../entities/transportation/entities/route-sheet.entity.js';
-import { z } from 'zod';
-import { withIdSchema } from '../../lib/zod-validators.js';
 
 // remove deep nulls and convert id strings to ObjectId's
 function removeNulls(collection: Collection): Promise<UpdateResult> {
@@ -248,7 +244,7 @@ export class RouteSheetMaintenanceService {
 
   async performTasks() {
     await deleteEmptyDescription(this.collection, this.logger);
-    await deleteEmptyFields(this.collection, this.logger);
+    await deleteNullFields(this.collection, this.logger);
     await addDisabledField(this.collection, this.logger);
     await this.removeEmptyRouteStopCustomerId();
     await this.createIndexes();

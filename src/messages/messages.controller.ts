@@ -9,7 +9,6 @@ import {
 } from '@nestjs/common';
 import { ObjectId } from 'mongodb';
 import { User } from '../entities/users/index.js';
-import { ObjectIdPipe } from '../lib/object-id.pipe.js';
 import { ResponseWrapperInterceptor } from '../lib/response-wrapper.interceptor.js';
 import { Usr } from '../session/index.js';
 import { MessageNotifyInterceptor } from './message-notify.interceptor.js';

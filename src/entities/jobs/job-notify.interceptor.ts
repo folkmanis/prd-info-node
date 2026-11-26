@@ -7,10 +7,9 @@ import {
 import { Observable } from 'rxjs';
 import { tap } from 'rxjs/operators';
 import {
-  NotificationsService,
   JobsNotification,
+  NotificationsService,
 } from '../../notifications/index.js';
-import { Request } from 'express';
 import { Job } from './entities/job.entity.js';
 
 @Injectable()

@@ -1,10 +1,13 @@
-import path from 'path';
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import { JOBS_COLLECTION } from '../entities/jobs/dao/jobs-collection.provider.js';
-import { MONGO_CLIENT } from '../database/mongo-connection.provider.js';
 import { Collection, MongoClient } from 'mongodb';
-import { Job } from '../entities/jobs/entities/job.entity.js';
-import { ConfigService } from '@nestjs/config';
+import { MONGO_CLIENT } from '../database/mongo-connection.provider.js';
+import { JOBS_COLLECTION } from '../entities/jobs/dao/jobs-collection.provider.js';
+import { JobSchema } from '../entities/jobs/entities/job.entity.js';
+import {
+  deleteEmptyDescription,
+  deleteNullFields,
+  testAgainstSchema,
+} from './maintenance-tools.js';
 
 const JOBS_COLLECTION_NAME = 'jobs';
 const DEFAULT_UNIT = 'gab.';
@@ -44,18 +47,29 @@ export class JobsMaintenanceService {
   private logger = new Logger('Jobs Maintenance');
 
   constructor(
-    @Inject(JOBS_COLLECTION) private jobsCollection: Collection<Job>,
+    @Inject(JOBS_COLLECTION) private collection: Collection,
     @Inject(MONGO_CLIENT) private client: MongoClient,
-    private config: ConfigService,
   ) {}
 
   async performTasks() {
+    await this.removeVersionField();
+    await deleteNullFields(this.collection, this.logger);
+    await deleteEmptyDescription(this.collection, this.logger, 'comment');
+    await this.removeEmptyCommentFromProducts();
+    await this.addJobStatus();
+    await this.setJobStatusForCompletedJobs();
+    await this.setDefaultUnit();
+    await this.removeEmptyDropFolderFromProductionStages();
+    await this.removeEmptyProductionStage();
+    await this.setDefaultProductionStageMaterialCost();
+    await this.removeEmptyFilenames();
+    await this.removeEmptyFiles();
+    await this.addEmptyProductArray();
+
+    await testAgainstSchema(JobSchema, this.collection, this.logger);
+
     await this.createCollection();
     await this.createJobIndexes();
-    await this.correctFolderPath(
-      this.config.getOrThrow<string>('JOBS_INPUT').split(path.sep),
-    );
-    await this.upgradeDb();
   }
 
   private async createCollection(): Promise<void> {
@@ -65,13 +79,14 @@ export class JobsMaintenanceService {
           $jsonSchema: JOBS_SCHEMA,
         },
       });
-    } catch (_) {
+    } catch (err) {
       return;
     }
   }
 
-  private async upgradeDb(): Promise<void> {
-    await this.jobsCollection.updateMany(
+  private async addJobStatus() {
+    this.logger.log('Adding missing jobStatus');
+    const result = await this.collection.updateMany(
       {
         jobStatus: { $exists: false },
         invoiceId: { $exists: false },
@@ -80,7 +95,14 @@ export class JobsMaintenanceService {
         $set: { 'jobStatus.generalStatus': 20 },
       },
     );
-    await this.jobsCollection.updateMany(
+    this.logger.log(
+      `Processed ${result.matchedCount}, updated ${result.modifiedCount} records`,
+    );
+  }
+
+  private async setJobStatusForCompletedJobs() {
+    this.logger.log('Set status for completed jobs');
+    const result = await this.collection.updateMany(
       {
         invoiceId: { $exists: true },
       },
@@ -88,7 +110,32 @@ export class JobsMaintenanceService {
         $set: { 'jobStatus.generalStatus': 50 },
       },
     );
-    await this.jobsCollection.updateMany(
+    this.logger.log(
+      `Processed ${result.matchedCount}, updated ${result.modifiedCount} records`,
+    );
+  }
+
+  private async removeVersionField() {
+    this.logger.log('Removing _v field');
+    const indexes = await this.collection.indexes();
+
+    this.logger.log('Dropping index on _v field');
+    for (const index of indexes) {
+      if (index.key._v !== undefined && index.name) {
+        this.logger.log(`Found index ${index.name}`);
+        await this.collection.dropIndex(index.name);
+        this.logger.log(`Index ${index.name} dropped`);
+      }
+    }
+    const result = await this.collection.updateMany({}, { $unset: { _v: '' } });
+    this.logger.log(
+      `Processed ${result.matchedCount}, updated ${result.modifiedCount} records`,
+    );
+  }
+
+  private async setDefaultUnit() {
+    this.logger.log('Setting default unit for products');
+    const result = await this.collection.updateMany(
       {
         products: {
           $elemMatch: {
@@ -101,67 +148,149 @@ export class JobsMaintenanceService {
         $set: { 'products.$[].units': DEFAULT_UNIT },
       },
     );
-    await this.jobsCollection.updateMany(
-      {
-        $or: [{ _v: { $lt: 2 } }, { _v: { $exists: false } }],
-        category: { $exists: true },
-      },
-      [
-        {
-          $addFields: {
-            _v: 2,
-            'production.isLocked': '$isLocked',
-            'production.category': '$category',
-          },
-        },
-        {
-          $unset: ['isLocked', 'category'],
-        },
-      ],
+    this.logger.log(
+      `Processed ${result.matchedCount}, updated ${result.modifiedCount} records`,
     );
-    await this.jobsCollection.updateMany(
-      {
-        _v: { $lt: 3 },
-        'jobStatus.timestamp': { $exists: false },
-      },
-      [
-        {
-          $set: {
-            'jobStatus.timestamp': '$dueDate',
-          },
-        },
-      ],
-    );
-    await this.jobsCollection.updateMany(
-      {
-        _v: { $lt: 3 },
-      },
+  }
+
+  private async setDefaultProductionStageMaterialCost() {
+    this.logger.log('Setting default production stage material cost');
+    const result = await this.collection.updateMany(
+      { 'productionStages.0': { $exists: true } },
       {
         $set: {
-          _v: 3,
+          'productionStages.$[].materials.$[material].cost': 0,
         },
       },
-    );
-    await this.jobsCollection.updateMany(
       {
-        _v: { $lt: 4 },
-        'production.isLocked': { $exists: true },
+        arrayFilters: [{ 'material.cost': { $exists: false } }],
       },
+    );
+    this.logger.log(
+      `Processed ${result.matchedCount}, updated ${result.modifiedCount} records`,
+    );
+  }
+
+  private async removeEmptyProductionStage() {
+    this.logger.log('Removing emty production stages');
+    const result = await this.collection.updateMany(
+      {
+        productionStages: { $exists: true },
+        'productionStages.0': { $exists: false },
+      },
+      {
+        $unset: { productionStages: '' },
+      },
+    );
+    this.logger.log(
+      `Processed ${result.matchedCount}, updated ${result.modifiedCount} records`,
+    );
+  }
+
+  private async addEmptyProductArray() {
+    this.logger.log('Ensuring products field');
+    const result = await this.collection.updateMany(
+      { products: null },
+      { $set: { products: [] } },
+    );
+    this.logger.log(
+      `Processed ${result.matchedCount}, updated ${result.modifiedCount} records`,
+    );
+  }
+
+  private async removeEmptyCommentFromProducts() {
+    this.logger.log('Removing emty comment from products');
+    const result = await this.collection.updateMany({}, [
+      {
+        $set: {
+          products: {
+            $map: {
+              input: '$products',
+              as: 'product',
+              in: {
+                $cond: [
+                  {
+                    $in: ['$$product.comment', [null, '']],
+                  },
+                  {
+                    $unsetField: {
+                      field: 'comment',
+                      input: '$$product',
+                    },
+                  },
+                  '$$product',
+                ],
+              },
+            },
+          },
+        },
+      },
+    ]);
+    this.logger.log(
+      `Processed ${result.matchedCount}, updated ${result.modifiedCount} records`,
+    );
+  }
+
+  private async removeEmptyFilenames() {
+    this.logger.log('Removing empty fileNames from files');
+    const result = await this.collection.updateMany(
+      { 'files.fileNames': null },
+      { $unset: { 'files.fileNames': true } },
+    );
+    this.logger.log(
+      `Processed ${result.matchedCount}, updated ${result.modifiedCount} records`,
+    );
+  }
+
+  private async removeEmptyFiles() {
+    this.logger.log('Removing empty files');
+    const result = await this.collection.updateMany(
+      { 'files.path': null, files: { $exists: true } },
+      { $unset: { files: true } },
+    );
+    this.logger.log(
+      `Processed ${result.matchedCount}, updated ${result.modifiedCount} records`,
+    );
+  }
+
+  private async removeEmptyDropFolderFromProductionStages() {
+    this.logger.log('Removing empty dropFolder from production stages');
+    const result = await this.collection.updateMany(
+      { 'productionStages.0': { $exists: true } },
       [
         {
           $set: {
-            _v: 4,
+            productionStages: {
+              $map: {
+                input: '$productionStages',
+                as: 'productionStage',
+                in: {
+                  $cond: [
+                    {
+                      $in: ['$$productionStage.dropFolder', [null]],
+                    },
+                    {
+                      $unsetField: {
+                        field: 'dropFolder',
+                        input: '$$productionStage',
+                      },
+                    },
+                    '$$productionStage',
+                  ],
+                },
+              },
+            },
           },
         },
-        { $unset: 'production.isLocked' },
       ],
     );
-
-    this.logger.log('db upgrade complete');
+    this.logger.log(
+      `Processed ${result.matchedCount}, updated ${result.modifiedCount} records`,
+    );
   }
 
   async createJobIndexes(): Promise<string[]> {
-    const resp = await this.jobsCollection.createIndexes([
+    const resp = await this.collection.createIndexes([
       {
         key: { jobId: 1 },
         unique: true,
@@ -182,9 +311,6 @@ export class JobsMaintenanceService {
         key: { 'productionStages.productionStatus': 1 },
       },
       {
-        key: { _v: 1 },
-      },
-      {
         key: { 'production.category': 1 },
       },
     ]);
@@ -192,26 +318,5 @@ export class JobsMaintenanceService {
     this.logger.log('Jobs collection indexes created');
 
     return resp;
-  }
-
-  private async correctFolderPath(base: string[]) {
-    const filter: Record<string, string> = {};
-
-    base.forEach((segm, idx) => (filter[`files.path.${idx}`] = segm));
-
-    const count = await this.jobsCollection.countDocuments(filter);
-
-    this.logger.log(`Found incorrect pathnames in ${count} jobs`);
-
-    const result = await this.jobsCollection.updateMany(filter, [
-      {
-        $set: {
-          'files.path': {
-            $slice: ['$files.path', base.length, { $size: '$files.path' }],
-          },
-        },
-      },
-    ]);
-    this.logger.log(`Updated ${result.modifiedCount} records`);
   }
 }

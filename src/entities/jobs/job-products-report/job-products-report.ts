@@ -1,5 +1,4 @@
-import { JobsProductsTotals } from '../dto/jobs-products-totals.js';
-import { ProductsQuery } from '../dto/products-query.js';
+import { JobsProductsTotals } from '../dto/jobs-products-totals.dto.js';
 import { format, Locale } from 'date-fns';
 import { lv } from 'date-fns/locale';
 import {
@@ -15,6 +14,7 @@ import {
   TDocumentInformation,
 } from 'pdfmake/interfaces.js';
 import { pdfmakeConfigured } from '../../../lib/pdf-make-configured.js';
+import { JobProductsQuery } from '../dto/job-products-query.js';
 
 const SMALL: Style = { fontSize: 8 };
 const MEDIUM: Style = { fontSize: 10, lineHeight: 1.2 };
@@ -23,7 +23,7 @@ const TITLE: Style = { fontSize: 14, bold: true };
 let locale = lv;
 
 export function jobProductsReport(
-  query: ProductsQuery,
+  query: JobProductsQuery['query'],
   data: JobsProductsTotals[],
   l?: Locale,
 ) {
@@ -76,7 +76,7 @@ function createHeaderLeftColumn({
   fromDate,
   toDate,
   customer,
-}: ProductsQuery): Content[] {
+}: JobProductsQuery['query']): Content[] {
   const currentDateRow: Content = {
     text: [
       'Atskaites datums: ',
@@ -108,7 +108,7 @@ function createHeaderLeftColumn({
     text: [
       'Klients: ',
       {
-        text: customer ?? 'visi',
+        text: customer?.toString() ?? 'visi',
         bold: true,
       },
     ],

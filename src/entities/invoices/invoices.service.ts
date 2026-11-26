@@ -1,8 +1,7 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { assertNotNull } from '../../lib/assertions.js';
 import { CustomersService } from '../customers/customers.service.js';
-import { JobsService } from '../jobs/jobs.service.js';
-import { InvoicesCounterService } from './dao/counter.service.js';
+import { JobsInvoicesService } from '../jobs/jobs-invoices.service.js';
 import { InvoicesDao } from './dao/invoices-dao.service.js';
 import { InvoiceForList } from './dto/invoice-for-list.dto.js';
 import { InvoiceForReport } from './dto/invoice-for-report.dto.js';
@@ -10,14 +9,15 @@ import { InvoiceInsert } from './dto/invoice-insert.dto.js';
 import { InvoiceUpdate } from './dto/invoice-update.dto.js';
 import { InvoicesFilter } from './dto/invoices-filter.dto.js';
 import { Invoice } from './entities/invoice.entity.js';
+import { CountersService } from '../counters/counters.service.js';
 
 @Injectable()
 export class InvoicesService {
   constructor(
     private readonly invoicesDao: InvoicesDao,
     private readonly customersService: CustomersService,
-    private readonly counterService: InvoicesCounterService,
-    private readonly jobsService: JobsService,
+    private readonly counterService: CountersService,
+    private readonly jobsService: JobsInvoicesService,
   ) {}
 
   async getInvoicesList(filter: InvoicesFilter): Promise<InvoiceForList[]> {
@@ -29,7 +29,8 @@ export class InvoicesService {
     customerId,
     detailedJobs,
   }: InvoiceInsert): Promise<InvoiceForReport> {
-    const invoiceId = await this.counterService.getNextInvoiceId();
+    const invoiceNumber = await this.counterService.getNextId('lastInvoiceId');
+    const invoiceId = invoiceNumber.toString().padStart(5, '0');
     const jobsId = await this.jobsService.setInvoice(jobIds, invoiceId);
     const products = await this.jobsService.getInvoiceTotals(invoiceId, {
       detailedJobs,

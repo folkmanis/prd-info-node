@@ -4,18 +4,14 @@ import {
   Injectable,
   NestInterceptor,
 } from '@nestjs/common';
-import { Observable, of } from 'rxjs';
-import { mergeMap, mapTo } from 'rxjs/operators';
-import { ProductsService } from './products.service.js';
-import { JobLike } from './products.service.js';
-import { validateSync } from 'class-validator';
-import { plainToClass } from 'class-transformer';
+import { map, mergeMap, Observable, of } from 'rxjs';
+import { JobLike, JobLikeSchema, ProductsService } from './products.service.js';
 
 @Injectable()
 export class TouchProductInterceptor implements NestInterceptor {
   private touch = <T>(job: T): Observable<T> => {
     if (isJobLike(job)) {
-      return this.productsService.touchProducts(job).pipe(mapTo(job));
+      return this.productsService.touchProducts(job).pipe(map(() => job));
     } else {
       return of(job);
     }
@@ -29,6 +25,5 @@ export class TouchProductInterceptor implements NestInterceptor {
 }
 
 function isJobLike(value: any): value is JobLike {
-  const { entries } = validateSync(plainToClass(JobLike, value));
-  return entries.length === 0;
+  return JobLikeSchema.safeParse(value).success;
 }

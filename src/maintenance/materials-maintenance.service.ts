@@ -1,7 +1,6 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import { MATERIALS_COLLECTION } from '../entities/materials/dao/materials-collection.provider.js';
 import { Collection } from 'mongodb';
-import { Material } from '../entities/materials/entities/material.entity.js';
+import { MATERIALS_COLLECTION } from '../entities/materials/dao/materials-collection.provider.js';
 
 const MATERIALS_BSON_SCHEMA = {
   $jsonSchema: {
@@ -71,7 +70,7 @@ export class MaterialsMaintenanceService {
   }
 
   private async deleteEmptyFields() {
-    this.logger.log(`Deleting empy fields`);
+    this.logger.log(`Deleting empty fields`);
     const result = await this.materialsCollection.updateMany(
       {}, // Match all documents
       [
@@ -99,7 +98,7 @@ export class MaterialsMaintenanceService {
   }
 
   private async deleteEmptyDescription() {
-    this.logger.log(`Deleting empy description field`);
+    this.logger.log(`Deleting empty description field`);
     const result = await this.materialsCollection.updateMany(
       { description: '' },
       { $unset: { description: '' } },

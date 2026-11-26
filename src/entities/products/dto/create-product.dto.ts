@@ -1,4 +1,10 @@
-import { Product } from '../entities/product.entity.js';
-import { OmitType } from '@nestjs/mapped-types';
+import { createZodDto } from 'nestjs-zod';
+import { ProductSchema } from '../entities/product.entity.js';
+import { z } from 'zod';
 
-export class CreateProductDto extends OmitType(Product, ['_id']) {}
+export const CreateProductSchema = ProductSchema;
+
+export type CreateProduct = z.infer<typeof ProductSchema>;
+export class CreateProductDto extends createZodDto(CreateProductSchema, {
+  codec: true,
+}) {}

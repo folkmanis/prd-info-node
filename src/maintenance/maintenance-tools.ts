@@ -1,23 +1,24 @@
 import { Logger } from '@nestjs/common';
-import { Collection, WithId } from 'mongodb';
-import { z, ZodObject, ZodType } from 'zod';
+import { Collection } from 'mongodb';
+import { z, ZodObject } from 'zod';
 import { withIdSchema } from '../lib/zod-validators.js';
 
 export async function deleteEmptyDescription(
   collection: Collection,
   logger?: Logger,
+  fieldName = 'description',
 ) {
   logger?.log(`Deleting empy description field`);
   const result = await collection.updateMany(
-    { description: '' },
-    { $unset: { description: '' } },
+    { [fieldName]: '' },
+    { $unset: { [fieldName]: '' } },
   );
   logger?.log(
     `Processed ${result.matchedCount}, updated ${result.modifiedCount} records`,
   );
 }
 
-export async function deleteEmptyFields(
+export async function deleteNullFields(
   collection: Collection,
   logger?: Logger,
 ) {
@@ -51,14 +52,15 @@ export async function deleteEmptyFields(
 export async function addDisabledField(
   collection: Collection,
   logger?: Logger,
+  fieldName = 'disabled',
 ) {
-  logger?.log(`Ensuring "disabled" field`);
+  logger?.log(`Ensuring "${fieldName}" field`);
 
   const result = await collection.updateMany(
     {
-      $or: [{ disabled: { $exists: false } }, { disabled: null }],
+      $or: [{ [fieldName]: { $exists: false } }, { [fieldName]: null }],
     },
-    { $set: { disabled: false } },
+    { $set: { [fieldName]: false } },
   );
   logger?.log(
     `Processed ${result.matchedCount}, updated ${result.modifiedCount} records`,
@@ -83,7 +85,7 @@ export async function testAgainstSchema<T extends ZodObject>(
     if (!result.success) {
       invalid++;
 
-      logger?.error(`Invalid document ${document._id}`);
+      logger?.error(`Invalid document ${document._id.toString()}`);
       logger?.error(`Errors ${z.prettifyError(result.error)}`);
     }
   }

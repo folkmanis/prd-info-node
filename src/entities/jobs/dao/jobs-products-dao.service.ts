@@ -1,16 +1,9 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { Collection } from 'mongodb';
-
+import { Collection, Filter, Sort } from 'mongodb';
+import { JobProductsSortOrder } from '../dto/job-products-query.js';
+import { JobsProductsTotals } from '../dto/jobs-products-totals.dto.js';
 import { Job } from '../entities/job.entity.js';
 import { JOBS_COLLECTION } from './jobs-collection.provider.js';
-import { FilterType } from '../../../lib/start-limit-filter/filter-type.interface.js';
-import { SortOrder } from '../dto/products-query.js';
-import { JobsProductsTotals } from '../dto/jobs-products-totals.js';
-
-interface ProductsTotalsOptions {
-  category?: string[];
-  sort?: SortOrder;
-}
 
 @Injectable()
 export class JobsProductsDaoService {
@@ -19,8 +12,8 @@ export class JobsProductsDaoService {
   ) {}
 
   async getProductsTotals(
-    { filter }: Pick<FilterType<Job>, 'filter'>,
-    options: ProductsTotalsOptions = {},
+    { category, ...filter }: Filter<Job>,
+    sort?: JobProductsSortOrder,
   ): Promise<JobsProductsTotals[]> {
     const pipeline: Record<string, any>[] = [
       {
@@ -62,10 +55,10 @@ export class JobsProductsDaoService {
         },
       },
     ];
-    if (options.category) {
+    if (category) {
       pipeline.push({
         $match: {
-          category: { $in: options.category },
+          category,
         },
       });
     }
@@ -77,13 +70,7 @@ export class JobsProductsDaoService {
       },
     });
 
-    let $sort: Record<string, 1 | -1> = { name: 1 };
-    if (options.sort) {
-      $sort = {
-        [options.sort.column]: options.sort.direction,
-        name: options.sort.column === 'name' ? options.sort.direction : 1,
-      };
-    }
+    const $sort: Sort = sort ?? { name: 1 };
     pipeline.push({ $sort });
 
     return this.collection.aggregate(pipeline).toArray() as Promise<

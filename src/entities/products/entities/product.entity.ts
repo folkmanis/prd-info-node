@@ -1,59 +1,22 @@
-import { ObjectId } from 'mongodb';
-import { Type, Transform } from 'class-transformer';
-import {
-  IsNumber,
-  IsString,
-  IsDate,
-  IsBoolean,
-  ValidateNested,
-  IsOptional,
-  IsObject,
-} from 'class-validator';
-import { ProductProductionStage } from './product-production-stage.entity.js';
+import { z } from 'zod';
+import { isoDatetimeToDate } from '../../../lib/zod-validators.js';
+import { JOB_CATEGORIES } from '../../jobs/entities/job-categories.js';
+import { ProductProductionStageSchema } from './product-production-stage.entity.js';
 
-export class ProductPrice {
-  @IsString()
-  customerName: string;
+export const ProductPriceSchema = z.object({
+  customerName: z.string(),
+  price: z.number(),
+  lastUsed: isoDatetimeToDate.optional(),
+});
 
-  @IsNumber()
-  price: number;
-
-  @Type(() => Date)
-  @IsDate()
-  @IsOptional()
-  lastUsed?: Date;
-}
-
-export class Product {
-  @Transform(({ value }) => new ObjectId(value), { toClassOnly: true })
-  @IsObject()
-  _id: ObjectId;
-
-  @IsString()
-  name: string;
-
-  @IsBoolean()
-  inactive: boolean;
-
-  @IsString()
-  category: string;
-
-  @IsString()
-  @IsOptional()
-  description?: string;
-
-  @IsString()
-  units: string;
-
-  @Type(() => ProductPrice)
-  @ValidateNested({ each: true })
-  prices: ProductPrice[];
-
-  @Type(() => ProductProductionStage)
-  @ValidateNested({ each: true })
-  productionStages?: ProductProductionStage[];
-
-  @IsNumber()
-  @IsOptional()
-  paytraqId?: number;
-}
+export const ProductSchema = z.object({
+  name: z.string(),
+  inactive: z.boolean(),
+  category: JOB_CATEGORIES,
+  description: z.string().optional(),
+  units: z.string(),
+  prices: ProductPriceSchema.array(),
+  productionStages: ProductProductionStageSchema.array().optional(),
+  paytraqId: z.number().optional(),
+});
+export type Product = z.infer<typeof ProductSchema>;

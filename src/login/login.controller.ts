@@ -41,7 +41,7 @@ export class LoginController {
   @UseGuards(LocalAuthGuard)
   @PublicRoute()
   @Post()
-  async login(@Req() req: Request) {
+  login(@Req() req: Request) {
     req.session.user = req.user as User;
     req.session.lastSeen = {
       ip: req.ip!,
@@ -90,7 +90,7 @@ export class LoginController {
 
   @Get()
   @UseInterceptors(UpdateSessionUserInterceptor)
-  async user(@Usr() user: User | undefined) {
+  user(@Usr() user: User | undefined) {
     return user;
   }
 

@@ -5,14 +5,14 @@ import { ConsoleTransport } from './transports/console.transport.js';
 import { MongoTransport } from './transports/mongo.transport.js';
 import { AppLogLevels } from './log-levels.factory.js';
 
-export const APP_LOGGER = 'APP_LOGGER';
+export const APP_LOGGER = Symbol('APP_LOGGER');
 
 export const loggerFactory: Provider = {
   provide: APP_LOGGER,
-  useFactory: async (daoService: LoggerDaoService, logLevels: AppLogLevels) =>
+  inject: [LoggerDaoService, 'LOG_LEVELS'],
+  useFactory: (daoService: LoggerDaoService, logLevels: AppLogLevels) =>
     new LoggingService([
       new ConsoleTransport('App', { timestamp: true }),
       new MongoTransport(daoService, logLevels, { level: 'info' }),
     ]),
-  inject: [LoggerDaoService, 'LOG_LEVELS'],
 };

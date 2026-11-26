@@ -3,10 +3,12 @@ import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
 import { pickNotNull } from '../../../lib/pick-not-null.js';
 import {
+  inArraySchema,
   isoDatetimeToDate,
-  stringToArray,
-  stringToInt,
   regexSearch,
+  SortOrder,
+  sortOrderSchema,
+  stringToInt,
 } from '../../../lib/zod-validators.js';
 import { JOB_CATEGORIES } from '../entities/job-categories.js';
 import { Job } from '../entities/job.entity.js';
@@ -15,12 +17,10 @@ const invoiceSchema = z
   .stringbool({ truthy: ['1'], falsy: ['0'] })
   .transform((value) => ({ $exists: value }));
 
-const inArraySchema = <T extends z.ZodType<unknown, string>>(schema: T) =>
-  stringToArray(schema).transform((value) => ({
-    $in: value,
-  }));
+const SORT_COLUMNS = z.enum(['name', 'jobId']);
+export type JobSortOrder = SortOrder<typeof SORT_COLUMNS>;
 
-export const JobFilterSchema = z
+export const JobQuerySchema = z
   .object({
     fromDate: isoDatetimeToDate,
     toDate: isoDatetimeToDate,
@@ -31,15 +31,16 @@ export const JobFilterSchema = z
     jobsId: inArraySchema(stringToInt),
     productsName: regexSearch,
     category: JOB_CATEGORIES,
-    unwindProducts: z.stringbool({ truthy: ['1'], falsy: ['0'] }),
     start: stringToInt,
     limit: stringToInt,
+    sort: sortOrderSchema(SORT_COLUMNS),
   })
   .partial()
   .transform((query) => {
     const {
       start,
       limit,
+      sort,
       toDate,
       fromDate,
       invoice,
@@ -47,7 +48,6 @@ export const JobFilterSchema = z
       jobStatus,
       category,
       productsName,
-      unwindProducts,
       ...params
     } = query;
     const filter: Filter<Job> = pickNotNull({
@@ -66,26 +66,16 @@ export const JobFilterSchema = z
       });
     }
 
-    const description = pickNotNull({
-      jobStatus: jobStatus?.$in,
-      fromDate,
-      toDate,
-      customer: params.customer,
-      jobsId: jobsId?.$in,
-      name: query.name?.$regex,
-      productsName: productsName?.$regex,
-    });
-
     return {
       start,
       limit,
       filter,
-      unwindProducts: !!unwindProducts,
-      description,
+      query,
+      sort,
     };
   });
-export type JobFilter = z.infer<typeof JobFilterSchema>;
+export type JobQuery = z.infer<typeof JobQuerySchema>;
 
-export class JobFilterDto extends createZodDto(JobFilterSchema, {
+export class JobQueryDto extends createZodDto(JobQuerySchema, {
   codec: true,
 }) {}

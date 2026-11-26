@@ -1,19 +1,12 @@
 import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
-import { objectToUpdate } from '../../../lib/zod-validators.js';
-import {
-  MaterialPricesSchema,
-  MaterialSchema,
-} from '../entities/material.entity.js';
+import { optionalToNullable } from '../../../lib/optional-nullable.transform.js';
+import { updateOperatorsTransform } from '../../../lib/update-operators.transform.js';
+import { MaterialSchema } from '../entities/material.entity.js';
 
-export const UpdateMaterialSchema = z
-  .object({
-    ...MaterialSchema.shape,
-    prices: z.array(MaterialPricesSchema),
-    description: z.string().nullable(),
-  })
+export const UpdateMaterialSchema = optionalToNullable(MaterialSchema)
   .partial()
-  .pipe(objectToUpdate);
+  .pipe(updateOperatorsTransform);
 export type UpdateMaterial = z.infer<typeof UpdateMaterialSchema>;
 
 export class UpdateMaterialDto extends createZodDto(UpdateMaterialSchema) {}

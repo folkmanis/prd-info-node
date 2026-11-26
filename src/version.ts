@@ -4,6 +4,6 @@ export interface Version {
 }
 
 export const VERSION: Version = {
-  apiBuild: 391,
-  appBuild: 391,
+  apiBuild: 392,
+  appBuild: 392,
 };

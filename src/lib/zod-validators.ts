@@ -2,7 +2,6 @@ import { formatISO } from 'date-fns';
 import { ObjectId } from 'mongodb';
 import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
-import { pickNotNull } from './pick-not-null.js';
 
 export const stringToInt = z.codec(
   z.string().regex(z.regexes.integer),
@@ -35,6 +34,22 @@ export const stringToArray = <T extends z.ZodType<unknown, string>>(
     decode: (str) => str.split(',') as z.input<T>[],
     encode: (arr) => arr.join(','),
   });
+
+export const inArraySchema = <T extends z.ZodType<unknown, string>>(
+  schema: T,
+) =>
+  z.codec(
+    z.string(),
+    z.object({
+      $in: z.array(schema),
+    }),
+    {
+      decode: (str) => ({
+        $in: str.split(',') as z.input<T>[],
+      }),
+      encode: (f) => f.$in.join(','),
+    },
+  );
 
 export const idToObjectId = z.codec(
   z.string().length(24),
@@ -74,24 +89,21 @@ export const isoDatetimeToDate = z.codec(z.iso.datetime(), z.date(), {
   encode: (date) => date.toISOString(),
 });
 
-export const objectToUpdate = z
-  .record(z.string(), z.any())
-  .transform((value) => {
-    const update: (
-      | { $set: Record<string, any> }
-      | { $unset: Record<string, any> }
-    )[] = [];
+const SORT_DIRECTION = z.union([z.literal(1), z.literal(-1)]);
 
-    const $set = pickNotNull(value);
-    if (Object.keys($set).length > 0) {
-      update.push({ $set });
-    }
-
-    const $unset = Object.entries(value)
-      .filter(([_, v]) => v === null)
-      .map(([k]) => k);
-    if ($unset.length > 0) {
-      update.push({ $unset });
-    }
-    return update;
+export const sortOrderSchema = <T extends z.ZodEnum>(sortColumnsSchema: T) =>
+  z.codec(z.string(), z.partialRecord(sortColumnsSchema, SORT_DIRECTION), {
+    decode: (value) => {
+      const [col, dir] = value.split(',');
+      return {
+        [col]: +(dir ?? 1) as 1 | -1,
+      } as z.core.$InferZodRecordInput<
+        T & z.core.$partial,
+        typeof SORT_DIRECTION
+      >;
+    },
+    encode: (sort) => `${Object.keys(sort)[0]},${Object.values(sort)[0]}`,
   });
+export type SortOrder<T extends z.ZodEnum> = z.infer<
+  ReturnType<typeof sortOrderSchema<T>>
+>;

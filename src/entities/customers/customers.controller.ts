@@ -21,6 +21,7 @@ import { CustomerDto } from './dto/customer.dto.js';
 import { CustomersQueryDto } from './dto/customers-query.js';
 import { UpdateCustomerDto } from './dto/update-customer.dto.js';
 import { Customer } from './entities/customer.entity.js';
+import { DeletedCountDto } from '../../lib/delete-result.dto.js';
 
 @Controller('customers')
 @Modules('jobs')
@@ -44,7 +45,7 @@ export class CustomersController {
     return this.service.updateOne(id, customer);
   }
 
-  @ZodResponse({ type: createZodDto(z.number()) })
+  @ZodResponse({ type: DeletedCountDto })
   @Modules('jobs-admin')
   @Delete(':id')
   async deleteCustomer(@Param('id') id: ObjectIdDto) {

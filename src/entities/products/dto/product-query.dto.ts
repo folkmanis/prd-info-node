@@ -1,21 +1,24 @@
 import { Filter } from 'mongodb';
 import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
+import { regexSearch, stringToInt } from '../../../lib/zod-validators.js';
+import { Product } from '../entities/product.entity.js';
 
 export const ProductQuerySchema = z
   .object({
-    disabled: z.stringbool().default(true),
-    start: z.coerce.number().default(0),
-    limit: z.coerce.number().default(1000),
-    name: z.string().optional(),
+    disabled: z.stringbool(),
+    start: stringToInt,
+    limit: stringToInt,
+    name: regexSearch,
   })
+  .partial()
   .transform(({ start, limit, ...query }) => {
-    const filter: Filter<any> = {};
+    const filter: Filter<Product> = {};
     if (!query.disabled) {
-      filter.$or = [{ inactive: null }, { inactive: false }];
+      filter.$or = [{ inactive: { $exists: false } }, { inactive: false }];
     }
     if (query.name) {
-      filter.name = new RegExp(query.name, 'i');
+      filter.name = query.name;
     }
 
     return {

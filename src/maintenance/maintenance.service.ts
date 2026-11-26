@@ -8,6 +8,8 @@ import { MaterialsMaintenanceService } from './materials-maintenance.service.js'
 import { EquipmentMaintenanceService } from './equipment-maintenance.service.js';
 import { ProductionStagesMaintenanceService } from './production-stages-maintenance.service.js';
 import { TransportationMaintenanceService } from './transportation/transportation-maintenance.service.js';
+import { CountersMaintenanceService } from './counters-maintenance.service.js';
+import { ProductsMaintenanceService } from './products-maintenance.service.js';
 
 @Injectable()
 export class MaintenanceService {
@@ -22,6 +24,8 @@ export class MaintenanceService {
     private equipmentMaintenance: EquipmentMaintenanceService,
     private productionStagesMaintenance: ProductionStagesMaintenanceService,
     private transportationMaintenance: TransportationMaintenanceService,
+    private countersMaintenance: CountersMaintenanceService,
+    private productsMaintenance: ProductsMaintenanceService,
   ) {}
 
   async performTasks() {
@@ -32,6 +36,8 @@ export class MaintenanceService {
     await this.materialsMaintenance.performTasks();
     await this.equipmentMaintenance.performTasks();
     await this.productionStagesMaintenance.performTasks();
+    await this.countersMaintenance.performTasks();
+    await this.productsMaintenance.performTasks();
 
     await this.transportationMaintenance.performTasks();
     await this.client.close();

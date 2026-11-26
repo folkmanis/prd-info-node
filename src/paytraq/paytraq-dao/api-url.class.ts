@@ -1,5 +1,5 @@
 import { URL, URLSearchParams } from 'url';
-import { assertCondition, assertNotNull } from '../../lib/assertions.js';
+import { assertCondition } from '../../lib/assertions.js';
 
 export type ConnectionParams = {
   apiUrl: string;

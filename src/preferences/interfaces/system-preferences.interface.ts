@@ -51,7 +51,6 @@ export type ModuleSettings<M extends PreferencesModuleNames> =
   Extract<PreferencesDbModules, { module: M }> extends { settings: infer S }
     ? S
     : never;
-type jjj = ModuleSettings<'jobs'>;
 
 export const preferencesObjectToDbArray = z.codec(
   PreferencesSettingsSchema,

@@ -14,13 +14,25 @@ import {
 } from 'pdfmake/interfaces.js';
 import { pdfmakeConfigured } from '../../../lib/pdf-make-configured.js';
 import { JobsSettings } from '../../../preferences/interfaces/module-settings/job-settings.js';
-import { JobFilter } from '../dto/job-query.js';
-import { JobsProductsTotals } from '../dto/jobs-products-totals.js';
-import { JobOneProduct } from '../entities/job-one-product.js';
+import { JobQuery } from '../dto/job-query.js';
+import { JobsProductsTotals } from '../dto/jobs-products-totals.dto.js';
+import { JobListUnwinded } from '../dto/job-list-unwinded.dto.js';
+import { pickNotNull } from '../../../lib/pick-not-null.js';
 
 const SMALL: Style = { fontSize: 8 };
 const MEDIUM: Style = { fontSize: 10, lineHeight: 1.2 };
 const TITLE: Style = { fontSize: 14, bold: true };
+
+const queryDescription = ({ query }: JobQuery) =>
+  pickNotNull({
+    jobStatus: query.jobStatus?.$in,
+    fromDate: query.fromDate,
+    toDate: query.toDate,
+    customer: query.customer,
+    jobsId: query.jobsId?.$in,
+    name: query.name?.$regex,
+    productsName: query.productsName?.$regex,
+  });
 
 class CContent {
   protected _text: Content;
@@ -93,8 +105,8 @@ function statusDescriptions(
 }
 
 export function jobsReport(
-  query: JobFilter,
-  jobs: JobOneProduct[],
+  query: JobQuery,
+  jobs: JobListUnwinded[],
   totals: JobsProductsTotals[],
   preferences: JobsSettings,
   l?: Locale,
@@ -140,11 +152,11 @@ export function jobsReport(
 }
 
 function createHeaderLeftColumn(
-  query: JobFilter,
+  query: JobQuery,
   preferences: JobsSettings,
 ): Content[] {
   const { fromDate, toDate, customer, jobsId, name, productsName, jobStatus } =
-    query.description;
+    queryDescription(query);
   const result = [] as Content[];
   result.push({
     text: [
@@ -233,7 +245,7 @@ function totalsTable(totals: JobsProductsTotals[]): Table {
 }
 
 function jobsTable(
-  jobs: JobOneProduct[],
+  jobs: JobListUnwinded[],
   states: JobsSettings['jobStates'],
 ): Table {
   const tableHeader: TableCell[] = [

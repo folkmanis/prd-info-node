@@ -1,64 +1,18 @@
-import { Transform, Type } from 'class-transformer';
-import {
-  IsNumber,
-  IsObject,
-  IsOptional,
-  IsString,
-  ValidateNested,
-} from 'class-validator';
-import { ObjectId } from 'mongodb';
+import { z } from 'zod';
+import { idToObjectId } from '../../../lib/zod-validators.js';
 
-export class JobProductionStageMaterial {
-  @Type(() => ObjectId)
-  @Transform(
-    ({ value }) =>
-      typeof value === 'string' ? ObjectId.createFromHexString(value) : value,
-    { toClassOnly: true },
-  )
-  @Transform(({ value }) => value.toString(), {
-    toPlainOnly: true,
-  })
-  @IsObject()
-  materialId: ObjectId;
+export const JobProductionStageMaterialSchema = z.object({
+  materialId: idToObjectId,
+  amount: z.number(),
+  fixedAmount: z.number(),
+  cost: z.number(),
+});
 
-  @IsNumber()
-  amount: number;
-
-  @IsNumber()
-  fixedAmount: number;
-
-  @IsNumber()
-  cost: number;
-}
-
-export class JobProductionStage {
-  @Type(() => ObjectId)
-  @Transform(
-    ({ value }) =>
-      typeof value === 'string' ? ObjectId.createFromHexString(value) : value,
-    { toClassOnly: true },
-  )
-  @Transform(({ value }) => value.toString(), {
-    toPlainOnly: true,
-  })
-  @IsObject()
-  productionStageId: ObjectId;
-
-  @Type(() => JobProductionStageMaterial)
-  @ValidateNested({ each: true })
-  materials: JobProductionStageMaterial[];
-
-  @IsNumber()
-  amount: number;
-
-  @IsNumber()
-  fixedAmount: number;
-
-  @IsNumber()
-  @IsOptional()
-  productionStatus?: number;
-
-  @IsString({ each: true })
-  @IsOptional()
-  dropFolder?: string[];
-}
+export const JobProductionStageSchema = z.object({
+  productionStageId: idToObjectId,
+  materials: z.array(JobProductionStageMaterialSchema),
+  amount: z.number(),
+  fixedAmount: z.number(),
+  productionStatus: z.number().int(),
+  dropFolder: z.string().array().optional(),
+});

@@ -7,7 +7,7 @@ import {
 import { Observable, from } from 'rxjs';
 import { mergeMap, tap } from 'rxjs/operators';
 import { Request } from 'express';
-import { UsersService } from '../entities/users/index.js';
+import { User, UsersService } from '../entities/users/index.js';
 
 @Injectable()
 export class UpdateSessionUserInterceptor implements NestInterceptor {
@@ -16,7 +16,7 @@ export class UpdateSessionUserInterceptor implements NestInterceptor {
   intercept(context: ExecutionContext, next: CallHandler): Observable<any> {
     const req: Request = context.switchToHttp().getRequest();
 
-    const user = req.session.user;
+    const user: User | undefined = req.session.user;
 
     if (!user) {
       return next.handle();

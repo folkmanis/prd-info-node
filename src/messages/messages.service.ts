@@ -1,7 +1,6 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { Collection, ObjectId } from 'mongodb';
 import { from, Observable } from 'rxjs';
-import { DatabaseService } from '../database/database.service.js';
 import {
   NotificationsService,
   SystemNotification,
@@ -9,19 +8,14 @@ import {
 } from '../notifications/index.js';
 import { SystemModules } from '../preferences/index.js';
 import { Message } from './entities/index.js';
+import { MESSAGES_COLLECTION } from './messages-collection.provider.js';
 
 @Injectable()
 export class MessagesService {
-  collection: Collection<Message>;
-
   constructor(
-    private dbService: DatabaseService,
     private notifications: NotificationsService,
-  ) {
-    this.collection = this.dbService.db().collection('messages');
-
-    this.createIndexes();
-  }
+    @Inject(MESSAGES_COLLECTION) private collection: Collection<Message>,
+  ) {}
 
   async getMessages(
     ...args: [Date, SystemModules[], string]
@@ -166,26 +160,5 @@ export class MessagesService {
       ];
     }
     return pipeline;
-  }
-
-  private createIndexes() {
-    this.collection.createIndexes([
-      {
-        key: {
-          timestamp: -1,
-        },
-        expireAfterSeconds: 60 * 60 * 24 * 7,
-      },
-      {
-        key: {
-          action: 1,
-        },
-      },
-      {
-        key: {
-          module: 1,
-        },
-      },
-    ]);
   }
 }

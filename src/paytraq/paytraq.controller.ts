@@ -37,7 +37,7 @@ export class PaytraqController {
     return this.paytraqDao.getProducts(query);
   }
 
-  @Get('product/:id')
+  @Get('products/:id')
   async getProduct(@Param('id', ParseIntPipe) id: number) {
     return this.paytraqDao.getProduct(id);
   }
