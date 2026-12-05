@@ -1,6 +1,23 @@
-import { PartialType, PickType } from '@nestjs/mapped-types';
-import { UpdateUserDto } from './update-user.dto.js';
+import { createZodDto } from 'nestjs-zod';
+import { optionalToNullable } from '../../../lib/optional-nullable.transform.js';
+import { updateOperatorsTransform } from '../../../lib/update-operators.transform.js';
+import { UserSchema, withPasswordSchema } from '../entities/user.interface.js';
 
-export class UserSelfChangeableDto extends PartialType(
-  PickType(UpdateUserDto, ['eMail', 'name', 'google', 'prefersDarkMode']),
+export const UserSelfChangeableSchema = optionalToNullable(
+  withPasswordSchema(UserSchema),
+)
+  .pick({
+    eMail: true,
+    name: true,
+    google: true,
+    prefersDarkMode: true,
+  })
+  .partial()
+  .pipe(updateOperatorsTransform);
+
+export class UserSelfChangeableDto extends createZodDto(
+  UserSelfChangeableSchema,
+  {
+    codec: true,
+  },
 ) {}

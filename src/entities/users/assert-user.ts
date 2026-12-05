@@ -1,9 +1,11 @@
-import { assertIsFound } from '../../lib/assertions.js';
-import { User } from './entities/user.interface.js';
+import { User, UserSchema } from './entities/user.interface.js';
 
 export function assertUser(
   user: User | undefined | null,
-  message = 'Invalid username',
+  message = 'Invalid user',
 ): asserts user is User {
-  assertIsFound(user, message);
+  if (!user) {
+    throw new Error('Invalid user');
+  }
+  // UserSchema.encode(user, { error: () => message });
 }

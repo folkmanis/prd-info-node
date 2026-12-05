@@ -16,14 +16,17 @@ import {
 } from '@nestjs/common';
 import { Request } from 'express';
 import { Session as Sess } from 'express-session';
+import { ZodResponse } from 'nestjs-zod';
 import {
   PasswordPipe,
-  User,
+  SessionUser,
+  SessionUserDto,
+  UserDto,
   UserSelfChangeableDto,
   UsersService,
-  UserUpdateNotifyInterceptor,
   Usr,
 } from '../entities/users/index.js';
+import { isFound } from '../lib/assertions.js';
 import { ResponseWrapperInterceptor } from '../lib/response-wrapper.interceptor.js';
 import { InstanceId } from '../preferences/instance-id.decorator.js';
 import { SessionTokenService } from '../session/session-token/index.js';
@@ -41,8 +44,9 @@ export class LoginController {
   @UseGuards(LocalAuthGuard)
   @PublicRoute()
   @Post()
+  @ZodResponse({ type: SessionUserDto })
   login(@Req() req: Request) {
-    req.session.user = req.user as User;
+    req.session.user = req.user as SessionUser;
     req.session.lastSeen = {
       ip: req.ip!,
       date: new Date(),
@@ -64,7 +68,7 @@ export class LoginController {
     new ResponseWrapperInterceptor('data'),
   )
   generateToken(
-    @Usr() user: User,
+    @Usr() user: SessionUser,
     @Session() session: Sess,
     @InstanceId() instanceId: string,
   ) {
@@ -79,7 +83,7 @@ export class LoginController {
   }
 
   @Get('avatar')
-  async getAvatarPicture(@Usr() user: User) {
+  async getAvatarPicture(@Usr() user: SessionUser) {
     const { avatar } = await this.usersService.getOneByUsername(user.username);
     if (!avatar) {
       throw new NotFoundException('No avatar picture for user');
@@ -90,15 +94,19 @@ export class LoginController {
 
   @Get()
   @UseInterceptors(UpdateSessionUserInterceptor)
-  user(@Usr() user: User | undefined) {
-    return user;
+  @ZodResponse({ type: SessionUserDto })
+  user(@Usr() user: SessionUser | undefined) {
+    return isFound(user);
   }
 
   @UsePipes(new ValidationPipe({ transform: true }), PasswordPipe)
-  @UseInterceptors(UpdateSessionUserInterceptor, UserUpdateNotifyInterceptor)
+  @UseInterceptors(UpdateSessionUserInterceptor)
+  @ZodResponse({ type: UserDto })
   @Patch()
-  async updateUser(@Usr() user: User, @Body() update: UserSelfChangeableDto) {
-    await this.usersService.updateUser(user.username, update);
-    return this.usersService.getOneByUsername(user.username);
+  async updateUser(
+    @Usr() user: SessionUser,
+    @Body() update: UserSelfChangeableDto,
+  ) {
+    return this.usersService.updateUser(user.username, update);
   }
 }

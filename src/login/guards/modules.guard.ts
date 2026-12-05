@@ -21,7 +21,7 @@ export class ModulesGuard implements CanActivate {
     }
 
     const request: Request = context.switchToHttp().getRequest();
-    const userModules = request.session?.user?.preferences.modules || [];
+    const userModules = request.session?.user?.modules || [];
 
     return intersection(modules, userModules).length === modules.length;
   }

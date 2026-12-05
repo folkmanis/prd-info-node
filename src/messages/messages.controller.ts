@@ -21,7 +21,7 @@ export class MessagesController {
 
   @Get()
   async getMessages(@Usr() user: User) {
-    const modules = user.preferences.modules;
+    const modules = user.modules;
     return this.messagesService.getMessages(new Date(), modules, user.username);
   }
 
@@ -37,7 +37,7 @@ export class MessagesController {
       throw new NotFoundException(`Message ${_id} not updated`);
     }
 
-    const modules = user.preferences.modules;
+    const modules = user.modules;
     return this.messagesService.getOneMessage(
       _id,
       new Date(),

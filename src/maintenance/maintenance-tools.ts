@@ -49,10 +49,11 @@ export async function deleteNullFields(
   );
 }
 
-export async function addDisabledField(
+export async function ensureField(
   collection: Collection,
+  fieldName: string,
+  value: unknown,
   logger?: Logger,
-  fieldName = 'disabled',
 ) {
   logger?.log(`Ensuring "${fieldName}" field`);
 
@@ -60,11 +61,19 @@ export async function addDisabledField(
     {
       $or: [{ [fieldName]: { $exists: false } }, { [fieldName]: null }],
     },
-    { $set: { [fieldName]: false } },
+    { $set: { [fieldName]: value } },
   );
   logger?.log(
     `Processed ${result.matchedCount}, updated ${result.modifiedCount} records`,
   );
+}
+
+export async function addDisabledField(
+  collection: Collection,
+  logger?: Logger,
+  fieldName = 'disabled',
+) {
+  await ensureField(collection, fieldName, false, logger);
 }
 
 export async function testAgainstSchema<T extends ZodObject>(

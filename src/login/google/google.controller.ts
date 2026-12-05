@@ -1,24 +1,30 @@
 import {
-  Query,
   Controller,
   Get,
-  Redirect,
-  UseFilters,
-  Session,
   Ip,
+  Query,
+  Redirect,
+  Session,
+  UseFilters,
   UseInterceptors,
 } from '@nestjs/common';
 import { Session as Sess, SessionData } from 'express-session';
-import { PublicRoute } from '../public-route.decorator.js';
-import { AllowNullResponse } from '../../lib/null-response.interceptor.js';
 import {
-  InvalidGoogleUserFilter,
-  InvalidGoogleUserException,
-} from './invalid-google-user.filter.js';
+  AvatarSchema,
+  GmailUserTokensSchema,
+  GoogleUserSchema,
+  User,
+  UsersService,
+  UserUpdateNotifyInterceptor,
+} from '../../entities/users/index.js';
 import { Oauth2Service } from '../../google/oauth2/oauth2.service.js';
+import { AllowNullResponse } from '../../lib/null-response.interceptor.js';
 import { LoginService } from '../../login/login.service.js';
-import { UpdateUserDto, UsersService } from '../../entities/users/index.js';
-import { UserUpdateNotifyInterceptor } from '../../entities/users/index.js';
+import { PublicRoute } from '../public-route.decorator.js';
+import {
+  InvalidGoogleUserException,
+  InvalidGoogleUserFilter,
+} from './invalid-google-user.filter.js';
 
 @Controller('login/google')
 export class GoogleController {
@@ -76,7 +82,9 @@ export class GoogleController {
       state,
       session.id,
     );
-    const profile = await this.oauth2Service.getUserProfile(tokens);
+    const profile = GoogleUserSchema.parse(
+      await this.oauth2Service.getUserProfile(tokens),
+    );
     assertString(profile.id, 'User has no id');
 
     if (!session.user) {
@@ -87,24 +95,23 @@ export class GoogleController {
       }
     }
 
-    const userUpdate: UpdateUserDto = {
+    const userUpdate: Partial<User> = {
       google: profile,
     };
     if (tokens.refresh_token) {
-      userUpdate.tokens = tokens;
+      userUpdate.tokens = GmailUserTokensSchema.parse(tokens);
     }
 
     const avatar =
       profile.picture &&
       (await this.oauth2Service.getUserPicture(profile.picture));
     if (avatar) {
-      userUpdate.avatar = avatar;
+      userUpdate.avatar = AvatarSchema.parse(avatar);
     }
 
-    const user = await this.usersService.updateUser(
-      session.user.username,
-      userUpdate,
-    );
+    const user = await this.usersService.updateUser(session.user.username, [
+      { $set: userUpdate },
+    ]);
 
     if (!tokens.refresh_token) {
       tokens.refresh_token = user.tokens?.refresh_token;

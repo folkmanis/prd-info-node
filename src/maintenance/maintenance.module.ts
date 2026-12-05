@@ -23,6 +23,9 @@ import { CountersMaintenanceService } from './counters-maintenance.service.js';
 import { provideCountersCollection } from '../entities/counters/counters-collection.provider.js';
 import { provideProductsCollection } from '../entities/products/dao/products-collection.provider.js';
 import { ProductsMaintenanceService } from './products-maintenance.service.js';
+import { provideUsersCollection } from '../entities/users/dao/users.provider.js';
+import { UsersService } from '../entities/users/users.service.js';
+import { UsersMaintenanceService } from './users-maintenance.service.js';
 
 @Module({
   providers: [
@@ -35,6 +38,7 @@ import { ProductsMaintenanceService } from './products-maintenance.service.js';
     provideProductionStagesCollection,
     provideCountersCollection,
     provideProductsCollection,
+    provideUsersCollection,
     MaintenanceService,
     JobsMaintenanceService,
     CustomersMaintenanceService,
@@ -44,6 +48,7 @@ import { ProductsMaintenanceService } from './products-maintenance.service.js';
     ProductionStagesMaintenanceService,
     CountersMaintenanceService,
     ProductsMaintenanceService,
+    UsersMaintenanceService,
   ],
   imports: [
     ConfigModule.forRoot({

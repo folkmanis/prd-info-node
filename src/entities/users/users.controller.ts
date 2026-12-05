@@ -5,104 +5,110 @@ import {
   Get,
   Param,
   Patch,
-  Put,
-  UsePipes,
-  ValidationPipe,
-  UseInterceptors,
-  ParseArrayPipe,
-  Query,
   Post,
+  Put,
+  Query,
+  UsePipes,
 } from '@nestjs/common';
+import { ZodResponse, createZodDto } from 'nestjs-zod';
+import { z } from 'zod';
+import { DeletedCountDto } from '../../lib/delete-result.dto.js';
+import { ValidateObjectKeyPipe } from '../../lib/validate-object-key.pipe.js';
+import { ValidationResultDto } from '../../lib/validation-result.dto.js';
+import { stringToArray } from '../../lib/zod-validators.js';
 import { Modules } from '../../login/index.js';
-import { SessionsDaoService } from './dao/sessions-dao.service.js';
-import { UsersDaoService } from './dao/users-dao.service.js';
-import { User } from './entities/user.interface.js';
-import { PasswordPipe } from './password.pipe.js';
+import { UserSessionDto } from '../../session/session.entity.js';
+import { SessionService } from '../../session/session.service.js';
+import { CreateUserDto } from './dto/create-user.dto.js';
 import { PasswordDto } from './dto/password-dto.class.js';
 import { UpdateUserDto } from './dto/update-user.dto.js';
-import { ValidateObjectKeyPipe } from '../../lib/validate-object-key.pipe.js';
-import { ResponseWrapperInterceptor } from '../../lib/response-wrapper.interceptor.js';
+import { UserQueryDto } from './dto/user-filter-query.js';
+import { UserListDto } from './dto/user-list.dto.js';
+import { UserDto } from './dto/user.dto.js';
+import { User } from './entities/user.interface.js';
+import { PasswordPipe } from './password.pipe.js';
 import { UsersService } from './users.service.js';
-import { UserUpdateNotifyInterceptor } from './user-update-notify.interceptor.js';
-import { UsersFirestoreService } from './users-firestore.service.js';
-import { UserFilterQuery } from './dto/user-filter-query.js';
+
+class SessionIdsDto extends createZodDto(stringToArray(z.string()), {
+  codec: true,
+}) {}
 
 @Controller('users')
 @Modules('admin')
-@UsePipes(new ValidationPipe({ transform: true }), PasswordPipe)
-@UseInterceptors(UserUpdateNotifyInterceptor)
+@UsePipes(PasswordPipe)
 export class UsersController {
   constructor(
-    private usersDao: UsersDaoService,
-    private sessionsDao: SessionsDaoService,
     private usersService: UsersService,
-    private usersFirestore: UsersFirestoreService,
+    private sessionService: SessionService,
   ) {}
 
+  @ZodResponse({ type: ValidationResultDto })
   @Get('validate/:property')
   async getProperty(
-    @Param('property', new ValidateObjectKeyPipe('username', 'name'))
-    key: keyof User,
+    @Param('property', new ValidateObjectKeyPipe<User>('username', 'name'))
+    key: keyof Pick<User, 'name' | 'username'>,
+    @Query('value') value: string,
   ) {
-    return this.usersDao.validationData(key);
+    return this.usersService.validateProperty(key, value);
   }
 
   @Get(':id/sessions')
+  @ZodResponse({ type: [UserSessionDto] })
   async getSessions(@Param('id') username: string) {
-    return this.sessionsDao.userSessions(username);
+    return this.sessionService.getUserSessions(username);
   }
 
   @Get(':id')
+  @ZodResponse({ type: UserDto })
   async getOne(@Param('id') username: string) {
     return this.usersService.getOneByUsername(username);
   }
 
   @Get()
-  async getAll(@Query() query: UserFilterQuery) {
-    return this.usersDao.findAllUsers(query.toFilter());
+  @ZodResponse({ type: UserListDto })
+  async getAll(@Query() { filter, start, limit }: UserQueryDto) {
+    return this.usersService.getAll(filter, start, limit);
   }
 
   @Put()
-  async addUser(@Body() user: User) {
-    return this.usersDao.addOne(user);
+  @ZodResponse({ type: UserDto })
+  async addUser(@Body() user: CreateUserDto) {
+    return this.usersService.createUser(user);
   }
 
   @Post(':id/firestore/upload')
-  @UseInterceptors(new ResponseWrapperInterceptor('updatedCount'))
+  @ZodResponse({ type: createZodDto(z.object({ updatedCount: z.number() })) })
   async copyToFirestore(@Param('id') username: string) {
-    return this.usersFirestore.setUser(username);
+    return this.usersService.createFirestoreUser(username);
   }
 
   @Patch(':id/password')
+  @ZodResponse({ type: UserDto })
   async updatePassword(
     @Param('id') username: string,
     @Body() { password }: PasswordDto,
   ) {
-    return this.usersDao.updateOne({
-      username,
-      password,
-    });
+    return this.usersService.updatePassword(username, password);
   }
 
   @Patch(':id')
+  @ZodResponse({ type: UserDto })
   async updateUser(@Param('id') username: string, @Body() user: UpdateUserDto) {
-    const result = await this.usersService.updateUser(username, user);
-    return this.usersService.getOneByUsername(result.username);
+    return this.usersService.updateUser(username, user);
   }
 
   @Delete(':id/session')
-  @UseInterceptors(new ResponseWrapperInterceptor('deletedCount'))
+  @ZodResponse({ type: DeletedCountDto })
   async deleteSession(
     @Param('id') username: string,
-    @Query('ids', ParseArrayPipe) sessionIds: string[],
+    @Query('ids') sessionIds: SessionIdsDto,
   ) {
-    return this.sessionsDao.deleteSessions(username, sessionIds);
+    return this.sessionService.deleteUserSessions(username, sessionIds);
   }
 
   @Delete(':id')
-  @UseInterceptors(new ResponseWrapperInterceptor('deletedCount'))
+  @ZodResponse({ type: DeletedCountDto })
   async deleteUser(@Param('id') username: string) {
-    await this.usersFirestore.deleteUser(username);
-    return this.usersDao.deleteUser(username);
+    return this.usersService.deleteUser(username);
   }
 }

@@ -1,12 +1,25 @@
-import { Inject, Injectable, NotFoundException } from '@nestjs/common';
-import { Collection, Filter, MongoClient } from 'mongodb';
-import { Message } from '../../../messages/entities/message.interface.js';
-import { SystemModules } from '../../../preferences/index.js';
-import { ModuleUserPreferences, User } from '../entities/user.interface.js';
-import { SessionsDaoService } from './sessions-dao.service.js';
-import { USERS } from './users.provider.js';
-import { FilterType } from '../../../lib/start-limit-filter/filter-type.interface.js';
+import { Inject, Injectable } from '@nestjs/common';
+import {
+  ChangeStreamUpdateDocument,
+  Collection,
+  Filter,
+  MongoClient,
+  WithId,
+} from 'mongodb';
 import { MONGO_CLIENT } from '../../../database/mongo-connection.provider.js';
+import { UpdateUser } from '../dto/update-user.dto.js';
+import {
+  getModuleOptionSchema,
+  ModuleOption,
+  UserPreferencesModuleKey,
+} from '../entities/user-preferences.js';
+import { User, UserList } from '../entities/user.interface.js';
+import { USER_COLLECTION } from './users.provider.js';
+import { ClientSession as MongoClientSession } from 'mongodb';
+import { watchCollectionChanges } from '../../../lib/watch-collection.js';
+import { filter, map, Observable, tap } from 'rxjs';
+import { CreateUser } from '../dto/create-user.dto.js';
+import { SessionUser } from '../dto/session-user.js';
 
 export type LoginCredentials = Partial<
   Record<'username' | 'password' | 'googleId', string>
@@ -15,23 +28,30 @@ export type LoginCredentials = Partial<
 @Injectable()
 export class UsersDaoService {
   constructor(
-    @Inject(USERS) private collection: Collection<User>,
-    private sessionsDao: SessionsDaoService,
+    @Inject(USER_COLLECTION) private collection: Collection<User>,
     @Inject(MONGO_CLIENT) private connection: MongoClient,
   ) {}
 
-  async findAllUsers({
-    start,
-    limit,
-    filter,
-  }: FilterType<User>): Promise<Partial<User>[]> {
+  async getOne(filter: Filter<User>): Promise<User | null> {
+    return this.collection.findOne(filter, {
+      projection: {
+        _id: 0,
+        password: 0,
+      },
+    });
+  }
+
+  async findAllUsers(
+    filter: Filter<User>,
+    start = 0,
+    limit?: number,
+  ): Promise<UserList[]> {
     const projection = {
       _id: 0,
       username: 1,
       name: 1,
-      admin: 1,
       last_login: 1,
-      preferences: 1,
+      modules: 1,
       userDisabled: 1,
     };
     return this.collection
@@ -59,16 +79,7 @@ export class UsersDaoService {
       .toArray();
   }
 
-  async getOne(filter: Filter<User>): Promise<User | null> {
-    return this.collection.findOne(filter, {
-      projection: {
-        _id: 0,
-        password: 0,
-      },
-    });
-  }
-
-  async addOne(user: User): Promise<User | null> {
+  async addOne(user: CreateUser): Promise<User | null> {
     return this.collection.findOneAndReplace(
       { username: user.username },
       user,
@@ -84,26 +95,24 @@ export class UsersDaoService {
     );
   }
 
-  async updateOne({
-    username,
-    ...user
-  }: Pick<User, 'username'> & Partial<User>): Promise<User | null> {
-    return this.collection.findOneAndUpdate(
-      { username },
-      { $set: user },
-      {
-        writeConcern: { w: 'majority' },
-        returnDocument: 'after',
-        projection: {
-          _id: 0,
-          password: 0,
-        },
+  async updateOne(
+    username: string,
+    userUpdate: UpdateUser,
+  ): Promise<User | null> {
+    return this.collection.findOneAndUpdate({ username }, userUpdate, {
+      writeConcern: { w: 'majority' },
+      returnDocument: 'after',
+      projection: {
+        _id: 0,
+        password: 0,
       },
-    );
+    });
   }
 
-  async deleteUser(username: string): Promise<number | undefined> {
-    const dbSession = this.connection.startSession();
+  async deleteUser(
+    username: string,
+    dbSession?: MongoClientSession,
+  ): Promise<number> {
     const { deletedCount } = await this.collection.deleteOne(
       { username },
       {
@@ -111,10 +120,6 @@ export class UsersDaoService {
         session: dbSession,
       },
     );
-    if (deletedCount) {
-      await this.sessionsDao.deleteUserSessions(username, dbSession);
-    }
-    dbSession.endSession();
     return deletedCount;
   }
 
@@ -122,7 +127,7 @@ export class UsersDaoService {
     username,
     password,
     googleId,
-  }: LoginCredentials): Promise<User | null> {
+  }: LoginCredentials): Promise<SessionUser | null> {
     const filter: Filter<User> = {
       userDisabled: { $not: { $eq: true } },
     };
@@ -154,7 +159,7 @@ export class UsersDaoService {
     );
   }
 
-  async getOneSessionUser(username: string) {
+  async getOneSessionUser(username: string): Promise<SessionUser | null> {
     const projection = {
       _id: 0,
       password: 0,
@@ -165,10 +170,10 @@ export class UsersDaoService {
     return this.collection.findOne({ username }, { projection });
   }
 
-  async getModuleUserPreferences(
+  async getModuleUserPreferences<T extends UserPreferencesModuleKey>(
     username: string,
-    module: string,
-  ): Promise<ModuleUserPreferences> {
+    moduleKey: T,
+  ): Promise<ModuleOption<T>> {
     const pipeline = [
       {
         $match: { username },
@@ -177,62 +182,56 @@ export class UsersDaoService {
         $unwind: { path: '$userPreferences' },
       },
       {
-        $match: { 'userPreferences.module': module },
+        $match: { 'userPreferences.module': moduleKey },
       },
       {
         $replaceRoot: { newRoot: '$userPreferences.options' },
       },
     ];
-    return this.collection
-      .aggregate<ModuleUserPreferences>(pipeline)
-      .toArray()
-      .then((pref) => pref[0]);
+    const result = await this.collection.aggregate(pipeline).toArray();
+    return getModuleOptionSchema(moduleKey).parse(result[0]) as ModuleOption<T>;
   }
 
-  async updateModuleUserPreferences(
+  async updateModuleUserPreferences<T extends UserPreferencesModuleKey>(
     username: string,
-    module: SystemModules,
-    val: { [key: string]: any },
+    moduleKey: T,
+    options: ModuleOption<T>,
   ): Promise<number> {
-    const user = await this.collection.findOne({ username });
-    if (!user) {
-      throw new NotFoundException(`Non-existing user ${username}`);
-    }
-
-    const userPreferences = user.userPreferences || [];
-
-    const idx = userPreferences.findIndex((mod) => mod.module === module);
-    if (idx === -1) {
-      userPreferences.push({
-        module,
-        options: val,
-      });
-    } else {
-      userPreferences[idx] = {
-        module: userPreferences[idx].module,
-        options: { ...userPreferences[idx].options, ...val },
-      };
-    }
-
-    const { modifiedCount } = await this.collection.updateOne(
-      { username },
-      { $set: { userPreferences } },
+    const result = await this.collection.updateOne(
+      { username, 'userPreferences.module': moduleKey },
+      {
+        $set: { 'products.$.options': options },
+      },
     );
-    return modifiedCount;
+
+    return result.modifiedCount;
   }
 
-  async setMessage(module: SystemModules, message: Message): Promise<number> {
-    const resp = await this.collection.updateMany(
+  async validate(filter: Filter<User>): Promise<1 | 0> {
+    return this.collection.countDocuments(filter, { limit: 1 }) as Promise<
+      1 | 0
+    >;
+  }
+
+  createClientSession(): MongoClientSession {
+    return this.connection.startSession();
+  }
+
+  watchUserUpdates(): Observable<WithId<User>> {
+    const pipeline = [
       {
-        'preferences.modules': module,
-      },
-      {
-        $push: {
-          messages: message,
+        $match: {
+          operationType: {
+            $in: ['update'],
+          },
         },
       },
+    ];
+    return watchCollectionChanges(this.collection, pipeline).pipe(
+      filter((doc) => doc.operationType === 'update'),
+      map(
+        (doc: ChangeStreamUpdateDocument) => doc.fullDocument as WithId<User>,
+      ),
     );
-
-    return resp.modifiedCount;
   }
 }

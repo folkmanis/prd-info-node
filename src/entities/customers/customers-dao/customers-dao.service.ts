@@ -19,6 +19,7 @@ import { UpdateCustomer } from '../dto/update-customer.dto.js';
 import { Customer } from '../entities/customer.entity.js';
 import { CUSTOMERS_COLLECTION } from './customers-provider.js';
 import { CustomerWithLocation } from '../dto/customer-with-location.dto.js';
+import { watchCollectionChanges } from '../../../lib/watch-collection.js';
 
 @Injectable()
 export class CustomersDaoService {
@@ -106,44 +107,52 @@ export class CustomersDaoService {
     >;
   }
 
-  watchChanges(
-    pipeline: Record<string, any>[] = [],
-  ): Observable<ChangeStreamDocument<Customer>> {
-    const obs$ = new Observable<ChangeStreamDocument<Customer>>(
-      (subscriber) => {
-        const stream = this.collection.watch(pipeline, {
-          fullDocument: 'updateLookup',
-        });
+  watchChanges(): Observable<ChangeStreamDocument<Customer>> {
+    const pipeline = [
+      {
+        $match: {
+          $or: [
+            // New document with ftpUserData
+            {
+              operationType: 'insert',
+              'fullDocument.ftpUserData': { $exists: true },
+            },
 
-        let cancelled = false;
+            // Document replaced with ftpUserData
+            {
+              operationType: 'replace',
+              'fullDocument.ftpUserData': { $exists: true },
+            },
 
-        (async () => {
-          try {
-            for await (const change of stream) {
-              if (cancelled) {
-                break;
-              }
-              subscriber.next(change);
-            }
+            // ftpUserData added or modified
+            {
+              operationType: 'update',
+              $or: [
+                {
+                  'updateDescription.updatedFields.ftpUserData': {
+                    $exists: true,
+                  },
+                },
+              ],
+            },
+            // disabled state changed
+            {
+              operationType: 'update',
+              'updateDescription.updatedFields.disabled': {
+                $exists: true,
+              },
+            },
 
-            subscriber.complete();
-          } catch (error) {
-            subscriber.error(error);
-          }
-        })();
-
-        return () => {
-          cancelled = true;
-          void stream.close();
-        };
+            // ftpUserData removed
+            {
+              operationType: 'update',
+              'updateDescription.removedFields': 'ftpUserData',
+            },
+          ],
+        },
       },
-    );
-    return obs$.pipe(
-      share({
-        resetOnRefCountZero: true,
-        resetOnComplete: true,
-        resetOnError: true,
-      }),
-    );
+    ];
+
+    return watchCollectionChanges(this.collection, pipeline);
   }
 }

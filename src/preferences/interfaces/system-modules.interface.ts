@@ -1,4 +1,6 @@
-export const SYSTEM_MODULES_KEYS = [
+import { z } from 'zod';
+
+export const SYSTEM_MODULES = z.enum([
   'kastes',
   'system',
   'jobs',
@@ -9,7 +11,7 @@ export const SYSTEM_MODULES_KEYS = [
   'xmf-upload',
   'jobs-admin',
   'transportation',
-] as const;
+]);
+export const SYSTEM_MODULES_KEYS = SYSTEM_MODULES.options;
 
-export const SYSTEM_MODULES: string[] = [...SYSTEM_MODULES_KEYS];
-export type SystemModules = (typeof SYSTEM_MODULES_KEYS)[number];
+export type SystemModules = z.infer<typeof SYSTEM_MODULES>;

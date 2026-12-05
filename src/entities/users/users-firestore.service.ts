@@ -1,13 +1,11 @@
 import { HttpException, Injectable } from '@nestjs/common';
 import { getFirestore } from 'firebase-admin/firestore';
 import {
-  SystemModules,
   SYSTEM_MODULES_KEYS,
+  SystemModules,
 } from '../../preferences/interfaces/system-modules.interface.js';
-import { UsersDaoService } from './dao/users-dao.service.js';
 import { FirebaseUser } from './entities/firebase-user.interface.js';
 import { User } from './entities/user.interface.js';
-import { assertUser } from './assert-user.js';
 
 export class InvalidFirebaseUserException extends HttpException {
   constructor() {
@@ -32,16 +30,11 @@ export class UsersFirestoreService {
     return this.firestore.collection(PERMISSIONS_COLLECTION);
   }
 
-  constructor(private usersDao: UsersDaoService) {}
-
-  async setUser(username: string): Promise<number | null | undefined> {
-    const user = await this.usersDao.getOne({ username });
-    assertUser(user);
-
+  async setUser(user: User): Promise<number> {
     this.assertEmailIsSet(user.eMail);
 
     const firebaseUser: FirebaseUser = {
-      username,
+      username: user.username,
       name: user.name,
     };
 
@@ -56,10 +49,7 @@ export class UsersFirestoreService {
     return 1;
   }
 
-  async deleteUser(username: string) {
-    const user = await this.usersDao.getOne({ username });
-    assertUser(user);
-
+  async deleteUser(user: User) {
     this.assertEmailIsSet(user.eMail);
 
     const batch = this.firestore.batch();
@@ -77,7 +67,7 @@ export class UsersFirestoreService {
   }
 
   private userPermissions(user: User): Record<SystemModules, boolean> {
-    const modules = user.preferences.modules;
+    const modules = user.modules;
     return SYSTEM_MODULES_KEYS.reduce(
       (acc, curr) => ((acc[curr] = modules.includes(curr)), acc),
       {} as Record<SystemModules, boolean>,

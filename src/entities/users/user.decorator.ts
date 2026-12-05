@@ -1,8 +1,8 @@
 import { createParamDecorator, ExecutionContext } from '@nestjs/common';
 import { Request } from 'express';
-import { User } from './entities/user.interface.js';
+import { SessionUser } from './dto/session-user.js';
 
-export const Usr = createParamDecorator<keyof User>(
+export const Usr = createParamDecorator<keyof SessionUser>(
   (key, ctx: ExecutionContext) => {
     const request: Request = ctx.switchToHttp().getRequest();
     const user = request.session.user;

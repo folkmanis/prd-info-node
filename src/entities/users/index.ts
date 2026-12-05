@@ -6,3 +6,6 @@ export * from './password.pipe.js';
 export * from './user.decorator.js';
 export * from './user-update-notify.interceptor.js';
 export * from './dto/user-self-changeable.dto.js';
+export * from './entities/user-preferences.js';
+export * from './dto/session-user.js';
+export * from './dto/user.dto.js';

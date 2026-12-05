@@ -1,23 +1,19 @@
-import crypto from 'crypto';
 import { Injectable } from '@nestjs/common';
-import { User, UsersService } from '../entities/users/index.js';
+import crypto from 'crypto';
+import { SessionUser, UsersService } from '../entities/users/index.js';
 
 @Injectable()
 export class LoginService {
   constructor(private usersService: UsersService) {}
 
-  async validateUser(username: string, password: string): Promise<User> {
+  async validateUser(username: string, password: string): Promise<SessionUser> {
     return this.usersService.login({
       username,
       password: crypto.createHash('sha256').update(password).digest('hex'),
     });
   }
 
-  async validateEmail(email: string) {
-    return this.usersService.getOneByEmail(email);
-  }
-
-  async validateGoogleId(googleId: string): Promise<User> {
+  async validateGoogleId(googleId: string): Promise<SessionUser> {
     return this.usersService.login({ googleId });
   }
 }

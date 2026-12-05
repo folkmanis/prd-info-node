@@ -7,12 +7,15 @@ import { UploadProgressService } from './parser/upload-progress.service.js';
 import { XmfParserService } from './parser/xmf-parser-service.js';
 import { XmfSearchController } from './xmf-search.controller.js';
 import { XmfUploadController } from './xmf-upload.controller.js';
+import { UsersModule } from '../users/users.module.js';
+import { XmfSearchService } from './xmf-search.service.js';
 
 @Module({
-  imports: [PreferencesModule, MessagesModule],
+  imports: [PreferencesModule, MessagesModule, UsersModule],
   controllers: [XmfSearchController, XmfUploadController],
   providers: [
     XmfSearchDao,
+    XmfSearchService,
     UploadProgressService,
     XmfParserService,
     XmfUploadProgressDao,

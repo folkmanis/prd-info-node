@@ -1,34 +1,14 @@
 import { FactoryProvider } from '@nestjs/common';
-import { Collection } from 'mongodb';
-import { DatabaseService } from '../../../database/database.service.js';
+import { MongoClient } from 'mongodb';
+import { MONGO_CLIENT } from '../../../database/mongo-connection.provider.js';
 
-export const USERS = 'users-collection';
+export const USER_COLLECTION = Symbol('USER_COLLECTION');
 
-export const usersProvider: FactoryProvider = {
-  provide: USERS,
-  useFactory: (dbService: DatabaseService) => {
-    const collection = dbService.db().collection('users');
-    createIndexes(collection);
+export const provideUsersCollection: FactoryProvider = {
+  provide: USER_COLLECTION,
+  inject: [MONGO_CLIENT],
+  useFactory: (client: MongoClient) => {
+    const collection = client.db().collection('users');
     return collection;
   },
-  inject: [DatabaseService],
 };
-
-async function createIndexes(collection: Collection) {
-  try {
-    await collection.createIndexes([
-      {
-        key: { username: 1 },
-        name: 'username',
-        unique: true,
-      },
-      {
-        key: { 'google.id': 1 },
-        name: 'googleId',
-      },
-    ]);
-  } catch (error) {
-    console.error(error);
-    process.exit(1);
-  }
-}

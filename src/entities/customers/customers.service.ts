@@ -72,51 +72,7 @@ export class CustomersService {
   }
 
   watchFtpUserDataChanges() {
-    const pipeline = [
-      {
-        $match: {
-          $or: [
-            // New document with ftpUserData
-            {
-              operationType: 'insert',
-              'fullDocument.ftpUserData': { $exists: true },
-            },
-
-            // Document replaced with ftpUserData
-            {
-              operationType: 'replace',
-              'fullDocument.ftpUserData': { $exists: true },
-            },
-
-            // ftpUserData added or modified
-            {
-              operationType: 'update',
-              $or: [
-                {
-                  'updateDescription.updatedFields.ftpUserData': {
-                    $exists: true,
-                  },
-                },
-              ],
-            },
-            // disabled state changed
-            {
-              operationType: 'update',
-              'updateDescription.updatedFields.disabled': {
-                $exists: true,
-              },
-            },
-
-            // ftpUserData removed
-            {
-              operationType: 'update',
-              'updateDescription.removedFields': 'ftpUserData',
-            },
-          ],
-        },
-      },
-    ];
-    return this.customersDao.watchChanges(pipeline).pipe(
+    return this.customersDao.watchChanges().pipe(
       mergeMap(() => this.messagesService.ftpFolderUploadsCount()),
       tap(
         (count) =>

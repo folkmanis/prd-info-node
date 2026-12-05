@@ -6,7 +6,7 @@ import { PreferencesController } from './preferences.controller.js';
 import { providePreferencesCollection } from './dao/preferences-collection.provider.js';
 
 @Module({
-  imports: [UsersModule],
+  // imports: [UsersModule],
   providers: [providePreferencesCollection, PreferencesService, PreferencesDao],
   exports: [PreferencesService],
   controllers: [PreferencesController],
